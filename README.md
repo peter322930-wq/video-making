@@ -12,6 +12,12 @@
 
 ## 交給 Agent
 
+**只給網址，做中文網站導覽**
+
+> 使用 $video-studio，將這個網址做成有中文旁白的介紹影片。請自行分析網站、選擇一條新手能跟著做的路徑，擷取操作畫面並製作字幕和配音。
+
+[網址成片指南](skills/video-studio/references/website.md) 包含本機安裝、操作界線和重配音方式。這條流程採用公開頁面的實際操作截圖、動畫指標、繁中字幕和本機普通話合成。無需語音 API 金鑰。
+
 **製作新片**
 
 > 使用 $video-studio，把我給的音樂和插畫做成 720p60 的日文歌詞 PV。先驗證最難的副歌，再做完整成片。第二次副歌改變視角與文字節奏。交付 MP4、封面、字幕、可編輯工程和檢查報告。
@@ -66,6 +72,18 @@ python scripts/studio.py render work/phase --out work/v1
 ```
 
 打開 `work/v1/film.mp4`。同一目錄有封面、分鏡表、縮圖、字幕及檢查報告。預設 1280 × 720、60 fps、H.264 CRF 20、AAC、MP4 faststart。每次指定新的輸出目錄，保留母檔與舊版本。自己的素材請放到版本庫外的工作資料夾，另以 `init 路徑 --blank` 開新工程。
+
+## 從網址直接產生影片
+
+在技能根目錄執行。需有中文字型、FFmpeg 和 ffprobe。以下相依套件僅用於網址模式。已安裝系統 Chromium 時可以略過瀏覽器下載。
+
+```sh
+python -m pip install -r requirements-site.txt
+python -m playwright install chromium
+python scripts/website.py "https://www.w3.org/zh-hans/" --out work/tour
+```
+
+成片在 `work/tour/final/film.mp4`。首次配音會下載並校驗約 63 MB 語音模型。模型卡列訓練資料授權為未知，商用前請確認權利或指定可用的本機模型。單指令版用規則擬稿。正式製作時，Agent 會依[網址成片指南](skills/video-studio/references/website.md)先核對畫面，再潤飾講稿、配音及驗收。預設只走公開路徑，無法保證所有動態網站都能操作。網站畫面和講稿只留在本機工作目錄。
 
 ## 試做介紹片
 

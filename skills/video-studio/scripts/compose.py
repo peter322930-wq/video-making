@@ -274,6 +274,24 @@ def highlight(frame, mark, n, style):
     pen = ImageDraw.Draw(frame, "RGBA")
     alpha = f"{round(255 * t):02x}"
     pen.rectangle(bounds, outline=style["accent"] + alpha, width=min(4, w, h))
+    if mark.get("pointer"):
+        # A visual guide to a verified target. This is not a recorded OS cursor.
+        progress = (n - mark["start"] + 1) / (mark["end"] - mark["start"])
+        offset = 1 - ease(min(1, progress * 2.4))
+        px = round(x + 0.80 * w + (124 if x + w < W - 160 else -124) * offset)
+        py = round(y + 0.70 * h + (61 if y + h < H - 160 else -61) * offset)
+        if progress > 0.72:
+            radius = round(5 + 37 * ease((progress - 0.72) / 0.28))
+            pen.ellipse(
+                (px - radius, py - radius, px + radius, py + radius),
+                outline=style["accent"] + alpha,
+                width=3,
+            )
+        arrow = [
+            (px + a, py + b)
+            for a, b in ((0, 0), (1, 29), (9, 22), (15, 34), (21, 31), (15, 19), (26, 18))
+        ]
+        pen.polygon(arrow, fill="#ffffff" + alpha, outline="#102632" + alpha, width=2)
 
 
 def frames(root, p, s, start, end):

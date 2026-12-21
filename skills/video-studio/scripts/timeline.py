@@ -104,7 +104,12 @@ def validate_highlights(shot, name):
     earliest = shot["start"]
     for i, mark in enumerate(items, 1):
         where = f"{name} highlight {i}"
-        check(isinstance(mark, dict) and set(mark) == {"start", "end", "box"}, where + " keys")
+        check(
+            isinstance(mark, dict)
+            and set(mark) - {"pointer"} == {"start", "end", "box"}
+            and isinstance(mark.get("pointer", False), bool),
+            where + " keys",
+        )
         check(
             number(mark["start"], earliest, shot["end"] - 1, True)
             and number(mark["end"], mark["start"] + 1, shot["end"], True),

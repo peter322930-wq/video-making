@@ -42,7 +42,7 @@ python scripts/studio.py render work/phase --out work/phase-v1
 
 ### 介紹片與畫面標示
 
-`init work/new --intro industry` 產生產業範本。另可選 `company` 或 `website`，與 `--blank`、`--pulse` 互斥。每鏡可選用 [`highlights`](intros.md) 在指定的絕對幀區間加框，適用於截圖、影片和圖表。座標以最終輸出為準，框線在轉場後、字幕前繪製。重剪時須同步移動標示和字幕。
+`init work/new --intro industry` 產生產業範本。另可選 `company` 或 `website`，與 `--blank`、`--pulse` 互斥。每鏡可選用 [`highlights`](intros.md) 在指定的絕對幀區間加框，適用於截圖、影片和圖表。座標以最終輸出為準，框線在轉場後、字幕前繪製。可在個別框線加上 `"pointer": true`，以動畫指標引導視線，預設關閉。[網址成片](website.md)會自動為已核實的操作目標加上指標。重剪時須同步移動標示和字幕。
 
 ### 可選的節奏示範
 
