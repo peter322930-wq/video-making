@@ -263,6 +263,19 @@ def shot_frames(root, s, shot, fps, first, end):
         )
 
 
+def highlight(frame, mark, n, style):
+    """Ease a frame around an output-space target without changing its centre."""
+    x, y, w, h = mark["box"]
+    edge = min(n - mark["start"] + 1, mark["end"] - n)
+    ramp = min(style["entry_frames"], (mark["end"] - mark["start"]) // 2)
+    t = ease(min(1, edge / ramp)) if ramp else 1
+    pad = round(12 * (1 - t))
+    bounds = (max(0, x - pad), max(0, y - pad), min(W, x + w + pad) - 1, min(H, y + h + pad) - 1)
+    pen = ImageDraw.Draw(frame, "RGBA")
+    alpha = f"{round(255 * t):02x}"
+    pen.rectangle(bounds, outline=style["accent"] + alpha, width=min(4, w, h))
+
+
 def frames(root, p, s, start, end):
     cues = p["cues"]
     cue_id = 0
@@ -277,6 +290,8 @@ def frames(root, p, s, start, end):
         if first >= stop:
             continue
         mode = shot.get("transition", "cut")
+        marks = iter(shot.get("highlights", ()))
+        mark = next(marks, None)
         duration = min(
             shot.get("transition_frames", s["transition_frames"]), shot["end"] - shot["start"]
         )
@@ -298,6 +313,10 @@ def frames(root, p, s, start, end):
                 im = transition(last, im, mode, (age + 1) / duration)
             if n == stop - 1:
                 last = bg.copy()
+            while mark and n >= mark["end"]:
+                mark = next(marks, None)
+            if mark and mark["start"] <= n:
+                highlight(im, mark, n, s)
             while cue_id < len(cues) and cues[cue_id]["end"] <= n:
                 cue_id += 1
             if cue_id < len(cues) and cues[cue_id]["start"] <= n:

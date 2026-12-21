@@ -15,8 +15,14 @@ from PIL import Image, ImageDraw
 from timeline import ROOT, asset, check, fresh, load_project, manifest, read, save, sha
 
 
-def init(root, blank, pulse=False):
+def init(root, blank, pulse=False, intro=None):
     fresh(root)
+    if intro:
+        from intro import build
+
+        build(root, intro)
+        print(root / "project.json")
+        return
     p = read(ROOT / "assets" / ("pulse.json" if pulse else "project.json"))
     if blank:
         (root / "media").mkdir()
@@ -252,6 +258,11 @@ def main():
             template = cmd.add_mutually_exclusive_group()
             template.add_argument("--blank", action="store_true")
             template.add_argument(
+                "--intro",
+                choices=("industry", "company", "website"),
+                help="Editable 12-second introductory film with original sample media",
+            )
+            template.add_argument(
                 "--pulse",
                 action="store_true",
                 help="PHASE with timed text and a mosaic transition",
@@ -268,7 +279,7 @@ def main():
     root = args.project.resolve()
     try:
         if args.action == "init":
-            return init(root, args.blank, args.pulse)
+            return init(root, args.blank, args.pulse, args.intro)
         if args.action == "experiment":
             from trials import experiment
 

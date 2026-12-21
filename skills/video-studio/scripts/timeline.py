@@ -98,6 +98,28 @@ def validate_beats(cue, name):
     )
 
 
+def validate_highlights(shot, name):
+    items = shot["highlights"]
+    check(isinstance(items, list), name + " highlights must be a list")
+    earliest = shot["start"]
+    for i, mark in enumerate(items, 1):
+        where = f"{name} highlight {i}"
+        check(isinstance(mark, dict) and set(mark) == {"start", "end", "box"}, where + " keys")
+        check(
+            number(mark["start"], earliest, shot["end"] - 1, True)
+            and number(mark["end"], mark["start"] + 1, shot["end"], True),
+            where + " overlap, unsorted or outside shot",
+        )
+        box = mark["box"]
+        check(
+            isinstance(box, list) and len(box) == 4 and all(type(v) is int for v in box),
+            where + " expected [x, y, width, height] in output pixels",
+        )
+        x, y, w, h = box
+        check(0 <= x < x + w <= W and 0 <= y < y + h <= H, where + " invalid box")
+        earliest = mark["end"]
+
+
 def load_project(root, style=None):
     p = read(root / "project.json")
     s = read(style if style else root / "style.json")
@@ -120,7 +142,7 @@ def load_project(root, style=None):
         check(
             set(x)
             <= set(
-                "start end kind source focus zoom transition transition_frames event fit trim_s color".split()
+                "start end kind source focus zoom transition transition_frames event fit trim_s color highlights".split()
             ),
             name + " has unknown keys",
         )
@@ -131,6 +153,8 @@ def load_project(root, style=None):
             name + " has a gap, overlap or invalid frame",
         )
         end = x["end"]
+        if "highlights" in x:
+            validate_highlights(x, name)
         check(
             x["kind"] in KINDS and x.get("transition", "cut") in TRANSITIONS,
             name + " unknown kind or transition",
