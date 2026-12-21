@@ -15,9 +15,9 @@ from PIL import Image, ImageDraw
 from timeline import ROOT, asset, check, fresh, load_project, manifest, read, save, sha
 
 
-def init(root, blank):
+def init(root, blank, pulse=False):
     fresh(root)
-    p = read(ROOT / "assets/project.json")
+    p = read(ROOT / "assets" / ("pulse.json" if pulse else "project.json"))
     if blank:
         (root / "media").mkdir()
         p.update(
@@ -249,7 +249,13 @@ def main():
         if key in ("render", "check"):
             cmd.add_argument("--style", type=Path)
         if key == "init":
-            cmd.add_argument("--blank", action="store_true")
+            template = cmd.add_mutually_exclusive_group()
+            template.add_argument("--blank", action="store_true")
+            template.add_argument(
+                "--pulse",
+                action="store_true",
+                help="PHASE with timed text and a mosaic transition",
+            )
         if key == "render":
             cmd.add_argument("--start-frame", type=int, default=0)
             cmd.add_argument("--end-frame", type=int)
@@ -262,7 +268,7 @@ def main():
     root = args.project.resolve()
     try:
         if args.action == "init":
-            return init(root, args.blank)
+            return init(root, args.blank, args.pulse)
         if args.action == "experiment":
             from trials import experiment
 

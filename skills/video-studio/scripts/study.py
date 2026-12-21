@@ -231,7 +231,11 @@ def palette(counts, sums):
     return ["#" + "".join(f"{n:02X}" for n in c) for c in colors]
 
 
-def video_study(args, stream, out):
+def video_study(args, stream, out, accents=None):
+    if accents is not None:
+        from activity import CellMotion
+
+        motion = CellMotion(args.duration)
     w, h = stream["width"], stream["height"]
     try:
         sar = float(Fraction(stream["sample_aspect_ratio"].replace(":", "/"))) or 1
@@ -259,6 +263,8 @@ def video_study(args, stream, out):
             if len(raw) != width * height * 3:
                 raise ValueError("Truncated video frame")
             image = Image.frombytes("RGB", (width, height), raw)
+            if accents is not None:
+                motion.add(image)
             index = len(changes)
             if index in targets:
                 frames.append((index, image))
@@ -311,6 +317,8 @@ def video_study(args, stream, out):
                 if all(abs(center - q) > 0.25 for q in cuts + gradual):
                     gradual.append(round(float(center), 4))
     boundaries = sorted(cuts + gradual)
+    if accents is not None:
+        accents.extend(motion.review(args.start, args.fps, boundaries, peaks, out))
     lengths = np.diff([0, *boundaries, span])
     sheet = Image.new("RGB", (4 * 272, math.ceil(len(frames) / 4) * (height + 38)), "#10141d")
     draw = ImageDraw.Draw(sheet)
@@ -358,7 +366,20 @@ def main():
         default=0.26,
         help="Cut sensitivity, lower finds more",
     )
+    p.add_argument(
+        "--rhythm",
+        action="store_true",
+        help="Compare cuts and local accents with mixed audio peaks",
+    )
+    p.add_argument(
+        "--project-fps",
+        type=int,
+        choices=(24, 25, 30, 50, 60),
+        help="Frame numbers for --rhythm (default 60)",
+    )
     args = p.parse_args()
+    if args.project_fps and not args.rhythm:
+        p.error("--project-fps requires --rhythm")
     if not args.input.is_file():
         p.error("Input must be a local file")
     if args.out.exists() and (not args.out.is_dir() or any(args.out.iterdir())):
@@ -380,11 +401,12 @@ def main():
         args.out.mkdir(exist_ok=True, parents=True)
         with TemporaryDirectory(dir=args.out) as tmp:
             out = Path(tmp)
+            accents = [] if args.rhythm else None
             report = {
                 "schema_version": 1,
                 "media": {"duration_s": length},
                 "window": {"start_s": args.start, "duration_s": args.duration},
-                "video": video_study(args, video, out) if video else None,
+                "video": video_study(args, video, out, accents) if video else None,
                 "audio": audio_study(args, audio, out) if audio else None,
             }
             if not report["video"] and not report["audio"]:
@@ -392,6 +414,13 @@ def main():
             (out / "study.json").write_text(
                 json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
             )
+            if args.rhythm:
+                from syncmap import analyze
+
+                rhythm = analyze(report, out / "onsets.tsv", args.project_fps or 60, accents)
+                (out / "rhythm.json").write_text(
+                    json.dumps(rhythm, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+                )
             for file in out.iterdir():
                 file.rename(args.out / file.name)
             print(args.out / "study.json")

@@ -40,6 +40,15 @@ python scripts/studio.py render work/phase --out work/phase-v1
 }
 ```
 
+### 可選的節奏示範
+
+```sh
+python scripts/studio.py init work/pulse --pulse
+python scripts/studio.py render work/pulse --out work/pulse-v1
+```
+
+這個[範例工程](../assets/pulse.json)沿用 PHASE 的四張原畫、音軌和鏡頭長度。片頭用三組字拼出標題，片尾改用五次落點。第 240 到 329 幀依序揭開九格，中央留到最後一格，第 330 幀才讓標題出現。省略 `--pulse` 仍產生原版。`--blank` 與 `--pulse` 只能擇一。
+
 ### 畫面與聲音
 
 - `fps` 支援 24、25、30、50、60。所有新工程預設 60。每個時間點分別換算絕對幀。若要保留現有 23.976、29.97 或 59.94 fps 影片，直接用 [deliver.py](deliver.md)。
@@ -47,14 +56,15 @@ python scripts/studio.py render work/phase --out work/phase-v1
 - `shots` 必須按時序首尾相接，最後的 `end` 決定總幀數。可用 `event` 記剪接依據。短暫留黑可插入 `kind: solid` 的純色鏡，`color` 預設 `ink`。
 - `still` 使用 Pillow 可解碼的靜態圖片。先將 SVG 等按最大特寫需求渲染成透明 PNG，保留向量原檔。預設等比例鋪滿並裁切。只在 `cover` 靜態圖上用 `zoom` 設定起、訖 1 到 4 倍的平滑鏡頭，用 `focus` 設定兩軸可裁範圍的 0 到 1 相對位置。0 靠左或上，1 靠右或下。特寫只做剛性攝影。
 - `clip` 使用 FFmpeg 解碼。可選 `trim_s` 指定來源起秒，來源需有足夠長度。依工程幀率複製或抽取畫格。影片為中央裁切。`fit: contain` 適用影片或靜態圖，可保留全幅。影片補黑色，靜態圖可指定 `color` 底色。
-- 第一鏡只用 `cut`。後續可用 `cut`、`wipe`、`iris`、`blinds`、`dissolve`。在新鏡頭開頭揭露新畫面，出鏡用上一鏡末幅靜止底圖。文字獨立於轉場。真人連續動作請優先用硬切，需兩段重疊運動時先在專業剪輯器完成。
+- 第一鏡只用 `cut`。後續可用 `cut`、`wipe`、`iris`、`blinds`、`dissolve`、[九宮格 `mosaic`](grid.md)。需要個別控制長度時，在非硬切的鏡頭加上 `transition_frames`，填 1 到該鏡總幀數的整數。沒有這個欄位時沿用樣式的預設值，最長用到鏡尾。在新鏡頭開頭揭露新畫面，出鏡用上一鏡末幅靜止底圖。文字獨立於轉場。真人連續動作請優先用硬切，需兩段重疊運動時先在專業剪輯器完成。
 - 準備已轉為 SDR 的一般素材。HDR、對數曲線、多軌混音、複雜遮罩、三維和骨骼表演可由其他工具完成。將完成段落當作 `clip` 或直接進入驗收。
 
 ### 文字與樣式
 
 - `cues` 為按時間排序的單軌短句，可跨鏡、留空，不能重疊。每句必填 `start`、`end`、`text`。可選 `max_width` 以像素縮小排版範圍。超寬會縮字至下限，仍不合就停止。請把長句按語義分段。既有 SRT / LRC 可用[匯入工具](captions.md)。
+- 需要在同一行逐詞顯示時，參考[分組顯字](beat-text.md)。`beats` 使用全片絕對幀，預留完整文字的空間，不會在每次起音時重新置中。
 - `layout` 可取 `left`、`right`、`center` 大字加可選 `label` 小標，或 `caption` 底部字幕、`banner` 中央色帶、`vertical` 右方逐字直排。直排適合短的中日文關鍵字，複雜標點與合字需另排。字幕和色帶使用對比底。留意背景與標記的對比。
-- `color` 文字、`mark` 標記均引用 `ink`、`paper`、`accent`、`spark` 其中一色。樣式檔用六位十六進位色碼。大字與字幕字級分別為 `title_px` 和 `caption_px`，安全區為 `safe_x`、`safe_y`。`entry_frames` 從短句起點算起，最多使用該句一半時間。`transition_frames` 控制轉場幀數。`motion` 控制推拉幅度，0 為固定全圖。`crf` 預設 20。
+- `color` 文字、`mark` 標記均引用 `ink`、`paper`、`accent`、`spark` 其中一色。樣式檔用六位十六進位色碼。大字與字幕字級分別為 `title_px` 和 `caption_px`，安全區為 `safe_x`、`safe_y`。`entry_frames` 從短句起點算起，最多使用該句一半時間。`transition_frames` 控制轉場幀數。`motion` 控制推拉幅度，0 為固定全圖。`crf` 預設 20，可選 1 到 40。H.264 High 不支援以 CRF 0 編碼無損影片。
 - `font` 可指定工程內字型的相對路徑。為 `null` 時嘗試系統字型。Linux 的中日文建議安裝 Noto CJK。預設字型和字形依平台而異，交接時記錄字型與版本。逐字抽看，特別留意日文、繁中字形和缺字。未獲重分發授權的字型不隨附。
 - `--style` 接受完整樣式 JSON，覆蓋單次渲染。字型路徑仍相對工程。查看 [assets/style.json](../assets/style.json) 與 [工程範本](../assets/project.json)。
 

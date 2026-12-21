@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 W, H = 1280, 720
 COLORS = ("paper", "ink", "accent", "spark")
 LAYOUTS = ("left", "right", "center", "caption", "vertical", "banner")
-TRANSITIONS = ("cut", "iris", "wipe", "blinds", "dissolve")
+TRANSITIONS = ("cut", "iris", "wipe", "blinds", "dissolve", "mosaic")
 KINDS = ("still", "clip", "solid")
 
 
@@ -73,10 +73,29 @@ def style_ok(root, s):
         ("safe_y", 24, 150),
         ("entry_frames", 0, 120),
         ("transition_frames", 0, 120),
-        ("crf", 0, 40),
+        ("crf", 1, 40),
         ("motion", 0, 2),
     ]:
         check(number(s[k], lo, hi, k != "motion"), f"{k} outside {lo}..{hi}")
+
+
+def validate_beats(cue, name):
+    beats = cue["beats"]
+    check(isinstance(beats, list) and beats, name + " beats require a nonempty list")
+    earliest = cue["start"]
+    for i, group in enumerate(beats):
+        where = f"{name} beat {i + 1}"
+        check(isinstance(group, dict) and set(group) == {"at", "text"}, where + " keys")
+        check(isinstance(group["text"], str) and group["text"].strip(), where + " empty text")
+        latest = cue["end"] - 1 if i else cue["start"]
+        check(
+            number(group["at"], earliest, latest, True),
+            f"{where} expected frame {earliest}..{latest}",
+        )
+        earliest = group["at"] + 1
+    check(
+        "".join(g["text"] for g in beats) == cue["text"], name + " beats must match text exactly"
+    )
 
 
 def load_project(root, style=None):
@@ -100,7 +119,9 @@ def load_project(root, style=None):
         name = f"Shot {i + 1}"
         check(
             set(x)
-            <= set("start end kind source focus zoom transition event fit trim_s color".split()),
+            <= set(
+                "start end kind source focus zoom transition transition_frames event fit trim_s color".split()
+            ),
             name + " has unknown keys",
         )
         check(
@@ -116,6 +137,12 @@ def load_project(root, style=None):
         )
         if i == 0:
             check(x.get("transition", "cut") == "cut", "First shot must start with a cut")
+        if "transition_frames" in x:
+            check(
+                x.get("transition", "cut") != "cut"
+                and number(x["transition_frames"], 1, x["end"] - x["start"], True),
+                name + " transition_frames requires a transition and must fit the shot",
+            )
         if x["kind"] != "solid":
             asset(root, x["source"])
         check(
@@ -140,7 +167,7 @@ def load_project(root, style=None):
     for i, x in enumerate(p["cues"]):
         name = f"Cue {i + 1}"
         check(
-            set(x) <= set("start end text label layout color mark max_width".split()),
+            set(x) <= set("start end text label layout color mark max_width beats".split()),
             name + " has unknown keys",
         )
         check(
@@ -165,6 +192,8 @@ def load_project(root, style=None):
                 and all(q.isprintable() or q == "　" for q in v),
                 name + " invalid " + k,
             )
+        if "beats" in x:
+            validate_beats(x, name)
         if x.get("label"):
             check(
                 x.get("layout") in ("left", "right", "center"),

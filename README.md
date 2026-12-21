@@ -59,6 +59,17 @@ python scripts/studio.py render work/phase --out work/v1
 
 打開 `work/v1/film.mp4`。同一目錄有封面、分鏡表、縮圖、字幕及檢查報告。預設 1280 × 720、60 fps、H.264 CRF 20、AAC、MP4 faststart。每次指定新的輸出目錄，保留母檔與舊版本。自己的素材請放到版本庫外的工作資料夾，另以 `init 路徑 --blank` 開新工程。
 
+## 試看按拍顯字與轉場
+
+```sh
+python scripts/studio.py init work/pulse --pulse
+python scripts/studio.py render work/pulse --out work/pulse-v1
+```
+
+對照同一段配樂的兩個版本。新版片頭把標題分三次送進畫面，片尾改成五次。第 4 秒起，視線跟著九格從左上繞向中央。開啟 [pulse.json](skills/video-studio/assets/pulse.json)，改一組 `at` 或一鏡的 `transition_frames` 就能試不同的節奏。這些效果都要在工程中指定。
+
+[分組顯字](skills/video-studio/references/beat-text.md) · [九宮格轉場](skills/video-studio/references/grid.md) · [比較聲畫落點](skills/video-studio/references/syncmap.md)
+
 ## 依任務選工具
 
 | 需求 | 詳細指引 | 能力與限制 |
@@ -76,10 +87,12 @@ python scripts/studio.py render work/phase --out work/v1
 在技能資料夾執行。下例以已建立的示範工程試改，將 `reference.mp4` 換成可使用的本機影片。
 
 ```sh
-python scripts/study.py reference.mp4 --out work/research
+python scripts/study.py reference.mp4 --rhythm --project-fps 60 --out work/research
 python scripts/studio.py experiment work/phase --study work/research/study.json --set entry_frames=8 --out work/trial
 python scripts/studio.py render work/phase --style work/trial/B.json --out work/v2
 ```
+
+遇到長鏡頭內逐拍換字或揭圖時，先看 `work/research/rhythm.json` 的 `accent_runs`。再挑一段用 `--start 36 --duration 8 --fps 30 --rhythm` 及新的輸出目錄細看。依實際片長調整起點，依來源幀率調整取樣。局部變化會另外列出，混音起音仍需複聽。
 
 對照 v1 和 v2。按[評分準則](skills/video-studio/references/iteration.md)填寫 `work/trial/trial.json`。只要資料不足就留待複核。已有比較證據時執行下面指令。
 

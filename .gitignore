@@ -21,6 +21,7 @@ dist/
 *.png
 *.zip*
 study.json
+rhythm.json
 report.json
 onsets.tsv
 trial.json

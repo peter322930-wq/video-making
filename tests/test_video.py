@@ -68,6 +68,26 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             timeline.load_project(self.root)
 
+    def test_override_transition_length_and_style_limits(self):
+        second = self.project["shots"][1]
+        second.update(transition="mosaic", transition_frames=36)
+        write(self.root / "project.json", self.project)
+        p, s = timeline.load_project(self.root)
+        part = next(compose.frames(self.root, p, s, 40, 41))[1]
+        self.assertEqual(
+            part.tobytes(), list(compose.frames(self.root, p, s, 23, 41))[-1][1].tobytes()
+        )
+        self.assertNotEqual(part.getpixel((0, 0)), part.getpixel((640, 360)))
+        for mode, duration in [("cut", 10), ("wipe", 37), ("blinds", 0), ("mosaic", True)]:
+            second.update(transition=mode, transition_frames=duration)
+            write(self.root / "project.json", self.project)
+            with self.assertRaises(ValueError):
+                timeline.load_project(self.root)
+        for size in (24, 25):
+            compose.lettering(self.root, dict(s, caption_px=size), {"text": "subtitle"})
+        with self.assertRaises(ValueError):
+            timeline.style_ok(self.root, dict(s, crf=0))
+
     def test_crop_and_all_transitions(self):
         for mode in timeline.TRANSITIONS:
             self.project["shots"][1]["transition"] = mode

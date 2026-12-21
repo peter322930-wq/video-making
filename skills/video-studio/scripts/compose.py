@@ -36,7 +36,23 @@ def font_path(root, s, text):
     return next((p for p in bases if Path(p).is_file()), None)
 
 
-def typeset(root, s, text, px, minpx, max_width, max_height, vertical=False):
+def beat_mask(size, beats, font, origin, step):
+    """Mark each text pixel with its first visible group. Cue length is capped at 200."""
+    order = Image.new("L", size, len(beats))
+    prefix = "".join(beat["text"] for beat in beats)
+    for group in range(len(beats) - 1, 0, -1):
+        prefix = prefix[: -len(beats[group]["text"])]
+        if step:
+            order.paste(group, (0, 0, size[0], len(prefix) * step))
+        else:
+            mask = Image.new("L", size)
+            ImageDraw.Draw(mask).text(origin, prefix, font=font, fill=255)
+            # Prefixes identify glyphs only. All edge antialiasing comes from the full run.
+            order.paste(group, mask=mask.point(lambda a: 255 if a else 0))
+    return order
+
+
+def typeset(root, s, text, px, minpx, max_width, max_height, vertical=False, beats=None):
     path = font_path(root, s, text)
     if not path and not text.isascii():
         raise ValueError("Provide a project-relative font for non-ASCII text")
@@ -54,6 +70,8 @@ def typeset(root, s, text, px, minpx, max_width, max_height, vertical=False):
             x = (width - x1 + x0) // 2 - x0
             y = i * step - y0 + ((step - y1 + y0) // 2 if vertical else 0)
             ImageDraw.Draw(mask).text((x, y), t, font=font, fill=255)
+        if beats:
+            mask.info["order"] = beat_mask(mask.size, beats, font, (x, y), step if vertical else 0)
         return mask
     raise ValueError(f"Text does not fit. Split or shorten: {text}")
 
@@ -71,7 +89,17 @@ def lettering(root, s, cue):
     panel = s["paper" if color == "ink" else "ink"]
     pad = 20 if is_panel else 0
     size = s["caption_px"] if kind == "caption" else s["title_px"]
-    body = typeset(root, s, cue["text"], size, 26, max_width - 2 * pad, max_height - 2 * pad, vert)
+    body = typeset(
+        root,
+        s,
+        cue["text"],
+        size,
+        min(26, size),
+        max_width - 2 * pad,
+        max_height - 2 * pad,
+        vert,
+        cue.get("beats"),
+    )
     label = cue.get("label")
     if label:
         small = typeset(root, s, label, 19, 14, max_width - 64, 35)
@@ -86,7 +114,6 @@ def lettering(root, s, cue):
         if kind == "center"
         else pad
     )
-    block.paste(s[color], (shift, h - pad - body.height, shift + body.width, h - pad), body)
     draw = ImageDraw.Draw(block)
     if label:
         x = (
@@ -100,6 +127,11 @@ def lettering(root, s, cue):
         block.paste(s[color], (x + 64, 0, x + 64 + small.width, small.height), small)
     if is_panel:
         draw.rectangle((0, 0, 5, h) if not vert else (0, 0, w, 5), fill=accent)
+    box = (shift, h - pad - body.height, shift + body.width, h - pad)
+    if "beats" in cue:
+        # Preserve the panel, label and accent while only the body changes.
+        block.info["reveal"] = (box, block.crop(box), body.info["order"])
+    block.paste(s[color], box, body)
     x = (
         s["safe_x"]
         if kind == "left"
@@ -113,6 +145,15 @@ def lettering(root, s, cue):
 
 def overlay(frame, s, cue, block, n):
     x, y, b = block
+    if "beats" in cue:
+        beats = cue["beats"]
+        if n < beats[-1]["at"]:
+            count = sum(beat["at"] <= n for beat in beats)
+            box, background, order = b.info["reveal"]
+            b = b.copy()
+            b.paste(background, box, order.point(lambda i: 255 if i > count else 0))
+        frame.paste(b, (x, y), b)
+        return
     duration = min(s["entry_frames"], (cue["end"] - cue["start"]) // 2)
     t = ease(min(1, (n - cue["start"] + 1) / duration)) if duration else 1
     if t < 1:
@@ -236,7 +277,9 @@ def frames(root, p, s, start, end):
         if first >= stop:
             continue
         mode = shot.get("transition", "cut")
-        duration = min(s["transition_frames"], shot["end"] - shot["start"])
+        duration = min(
+            shot.get("transition_frames", s["transition_frames"]), shot["end"] - shot["start"]
+        )
         if last is None and idx and mode != "cut" and first < shot["start"] + duration:
             # A trim beginning inside a transition must show the same background as a full build.
             last = list(
@@ -247,7 +290,11 @@ def frames(root, p, s, start, end):
         for n, im in enumerate(shot_frames(root, s, shot, p["fps"], first, stop), first):
             age = n - shot["start"]
             bg = im
-            if mode != "cut" and age < duration:
+            if mode == "mosaic" and age < duration:
+                from grid import reveal
+
+                im = reveal(last, im, age, duration, s)
+            elif mode != "cut" and age < duration:
                 im = transition(last, im, mode, (age + 1) / duration)
             if n == stop - 1:
                 last = bg.copy()

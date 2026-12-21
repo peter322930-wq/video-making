@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "title": "PHASE / Pulse",
+  "fps": 60,
+  "audio": "media/pulse.wav",
+  "cover_frame": 68,
+  "shots": [
+    {
+      "start": 0,
+      "end": 120,
+      "kind": "still",
+      "source": "media/01.png",
+      "focus": [
+        0.72,
+        0.51
+      ],
+      "zoom": [
+        1,
+        1.08
+      ],
+      "transition": "cut",
+      "event": "pickup \u2192 first chord"
+    },
+    {
+      "start": 120,
+      "end": 240,
+      "kind": "still",
+      "source": "media/02.png",
+      "focus": [
+        0.28,
+        0.46
+      ],
+      "zoom": [
+        1.16,
+        1.0
+      ],
+      "transition": "blinds",
+      "event": "snare \u2192 reverse movement"
+    },
+    {
+      "start": 240,
+      "end": 360,
+      "kind": "still",
+      "source": "media/03.png",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "zoom": [
+        1,
+        1.06
+      ],
+      "transition": "mosaic",
+      "event": "hold the centre until the last triplet",
+      "transition_frames": 90
+    },
+    {
+      "start": 360,
+      "end": 480,
+      "kind": "still",
+      "source": "media/04.png",
+      "focus": [
+        0.73,
+        0.52
+      ],
+      "zoom": [
+        1.08,
+        1.0
+      ],
+      "transition": "wipe",
+      "event": "return \u2192 resolve"
+    }
+  ],
+  "cues": [
+    {
+      "start": 0,
+      "end": 116,
+      "text": "PHASE",
+      "label": "01    /    ORBITAL STUDIES",
+      "layout": "left",
+      "color": "paper",
+      "mark": "spark",
+      "max_width": 456,
+      "beats": [
+        {
+          "at": 0,
+          "text": "PH"
+        },
+        {
+          "at": 23,
+          "text": "A"
+        },
+        {
+          "at": 45,
+          "text": "SE"
+        }
+      ]
+    },
+    {
+      "start": 128,
+      "end": 174,
+      "text": "IN",
+      "label": "02    /    A SIGNAL",
+      "layout": "right",
+      "color": "ink",
+      "mark": "paper",
+      "max_width": 308
+    },
+    {
+      "start": 180,
+      "end": 236,
+      "text": "SYNC",
+      "label": "02    /    A SIGNAL",
+      "layout": "right",
+      "color": "ink",
+      "mark": "paper",
+      "max_width": 308,
+      "beats": [
+        {
+          "at": 180,
+          "text": "SY"
+        },
+        {
+          "at": 195,
+          "text": "NC"
+        }
+      ]
+    },
+    {
+      "start": 330,
+      "end": 356,
+      "text": "ECHO",
+      "layout": "center",
+      "color": "paper",
+      "mark": "spark",
+      "max_width": 376,
+      "label": "03    /    ECLIPSE",
+      "beats": [
+        {
+          "at": 330,
+          "text": "ECHO"
+        }
+      ]
+    },
+    {
+      "start": 375,
+      "end": 480,
+      "text": "PHASE",
+      "label": "04    /    RETURN",
+      "layout": "left",
+      "color": "ink",
+      "mark": "accent",
+      "max_width": 460,
+      "beats": [
+        {
+          "at": 375,
+          "text": "P"
+        },
+        {
+          "at": 390,
+          "text": "H"
+        },
+        {
+          "at": 405,
+          "text": "A"
+        },
+        {
+          "at": 420,
+          "text": "S"
+        },
+        {
+          "at": 435,
+          "text": "E"
+        }
+      ]
+    }
+  ]
+}

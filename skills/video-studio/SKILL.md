@@ -25,9 +25,9 @@ description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動
 
 ## 從聲音和畫面到成片
 
-1. **研究與校時**。用 `python scripts/study.py input.mp4 --out work/study` 或直接分析混音。讀縮圖、起音表與 JSON。若有影片理解工具，就連同聲音回看關鍵段。其他環境可用當地的解碼與檢視工具。核對起始偏移、速度變化、片頭片尾。節拍、轉場與人聲起音必須分開處理。只見到波形就不要聲稱驗過口型或歌詞。
+1. **研究與校時**。用 `python scripts/study.py input.mp4 --out work/study` 或直接分析混音。讀縮圖、起音表與 JSON。音樂 PV 或反覆演出的參考片，加上 `--rhythm --project-fps 60`，依[聲畫對照指南](references/syncmap.md)找出鏡內有規律變化的段落。對照兩次副歌與一段留白，回看各次的視線順序。若有影片理解工具，就連同聲音回看關鍵段。其他環境可用當地的解碼與檢視工具。核對起始偏移、速度變化、片頭片尾。節拍、轉場與人聲起音必須分開處理。只見到波形就不要聲稱驗過口型或歌詞。
 2. **分鏡與美術**。寫出每個鏡頭為何在這一幀發生。先做關鍵畫面、角色細節表、不同景別和對比。音樂片可自 5–6 張主視覺起步，重複樂段各有新敘事。教學以操作和結果為單位，訪談保持語意和人聲連續。保留原始曲線、可用圖層及設計稿。依題材選擇繪畫、攝影、三維或專業剪輯工具。不要用平面扭曲模擬轉身或肢體動作。
-3. **先製作難段**。用 `python scripts/studio.py init work/new --blank` 建工程，換入自己的素材並編輯 JSON。手邊有 SRT 或 LRC 時參考[字幕匯入](references/captions.md)。省略 `--blank` 會建立八秒原創示範。執行 `python scripts/studio.py check work/new`。視需求選一段試剪，如 `python scripts/studio.py render work/new --start-frame 0 --end-frame 360 --out work/proof`。出幀不得超過工程長度。逐幀檢查轉場前後並以手機大小看一次。針對最明顯的缺點修改、重看，記錄幀號與結果。
+3. **先製作難段**。用 `python scripts/studio.py init work/new --blank` 建工程，換入自己的素材並編輯 JSON。手邊有 SRT 或 LRC 時參考[字幕匯入](references/captions.md)。省略 `--blank` 會建立八秒原創示範。另可用 `init work/pulse --pulse` 試看[按幀分組顯字](references/beat-text.md)與[九宮格轉場](references/grid.md)。執行 `python scripts/studio.py check work/new`。視需求選一段試剪，如 `python scripts/studio.py render work/new --start-frame 0 --end-frame 360 --out work/proof`。出幀不得超過工程長度。逐幀檢查轉場前後並以手機大小看一次。針對最明顯的缺點修改、重看，記錄幀號與結果。
 4. **整片與驗收**。執行 `python scripts/studio.py render work/new --out work/final`。讀取 `report.json` 核對預期長度、音軌與總幀。實際開啟影片、聽看頭尾及最難段，核對全片分鏡、重複段落、字幕可讀性、文字缺字、同步、遮擋、閃爍和音量。時間戳正確仍可能切錯拍。未能檢查的部分寫清楚。
 5. **交付與交接**。提供成片、封面、分鏡、字幕、工程及大小。交付清單按需求縮減。工程含時間軸、樣式、重建方式、允許轉交的素材或素材對照表。不可分發的素材留在原處。要分卷時單獨提供每卷。外部工具完成的成片可用 `python scripts/deliver.py input.mp4 --verify-only --fps 60 --out work/qc` 驗收。
 
