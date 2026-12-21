@@ -1,0 +1,4 @@
+interface:
+  display_name: "Video Studio · 720p 影片製作"
+  short_description: "拆解參考片、設計分鏡與動態字，製作 720p 影片並驗證新做法"
+  default_prompt: "使用 $video-studio 分析我提供的素材，先在最難的一段驗證演出，再製作可編輯的 720p 影片並檢查成片。"

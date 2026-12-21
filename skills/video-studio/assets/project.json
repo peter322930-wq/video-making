@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "title": "PHASE",
+  "fps": 60,
+  "audio": "media/pulse.wav",
+  "cover_frame": 68,
+  "shots": [
+    {
+      "start": 0,
+      "end": 120,
+      "kind": "still",
+      "source": "media/01.png",
+      "focus": [
+        0.72,
+        0.51
+      ],
+      "zoom": [
+        1,
+        1.08
+      ],
+      "transition": "cut",
+      "event": "pickup → first chord"
+    },
+    {
+      "start": 120,
+      "end": 240,
+      "kind": "still",
+      "source": "media/02.png",
+      "focus": [
+        0.28,
+        0.46
+      ],
+      "zoom": [
+        1.16,
+        1.0
+      ],
+      "transition": "blinds",
+      "event": "snare → reverse movement"
+    },
+    {
+      "start": 240,
+      "end": 360,
+      "kind": "still",
+      "source": "media/03.png",
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "zoom": [
+        1,
+        1.06
+      ],
+      "transition": "iris",
+      "event": "bridge → still point"
+    },
+    {
+      "start": 360,
+      "end": 480,
+      "kind": "still",
+      "source": "media/04.png",
+      "focus": [
+        0.73,
+        0.52
+      ],
+      "zoom": [
+        1.08,
+        1.0
+      ],
+      "transition": "wipe",
+      "event": "return → resolve"
+    }
+  ],
+  "cues": [
+    {
+      "start": 0,
+      "end": 116,
+      "text": "PHASE",
+      "label": "01    /    ORBITAL STUDIES",
+      "layout": "left",
+      "color": "paper",
+      "mark": "spark",
+      "max_width": 456
+    },
+    {
+      "start": 128,
+      "end": 174,
+      "text": "IN",
+      "label": "02    /    A SIGNAL",
+      "layout": "right",
+      "color": "ink",
+      "mark": "paper",
+      "max_width": 308
+    },
+    {
+      "start": 174,
+      "end": 236,
+      "text": "SYNC",
+      "label": "02    /    A SIGNAL",
+      "layout": "right",
+      "color": "ink",
+      "mark": "paper",
+      "max_width": 308
+    },
+    {
+      "start": 249,
+      "end": 356,
+      "text": "ECHO",
+      "layout": "center",
+      "color": "paper",
+      "mark": "spark",
+      "max_width": 376,
+      "label": "03    /    ECLIPSE"
+    },
+    {
+      "start": 366,
+      "end": 480,
+      "text": "PHASE",
+      "label": "04    /    RETURN",
+      "layout": "left",
+      "color": "ink",
+      "mark": "accent",
+      "max_width": 460
+    }
+  ]
+}

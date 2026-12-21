@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "ink": "#121929",
+  "paper": "#f8efdc",
+  "accent": "#ed4635",
+  "spark": "#54cabb",
+  "font": null,
+  "title_px": 147,
+  "caption_px": 46,
+  "safe_x": 74,
+  "safe_y": 48,
+  "entry_frames": 12,
+  "transition_frames": 12,
+  "motion": 1.0,
+  "crf": 20
+}

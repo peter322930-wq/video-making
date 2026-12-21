@@ -1,2 +1,96 @@
 # video-making
+
 影片製作：用程式和 AI 做影片的工具、技能和範例
+
+**Video Studio** 是一套用繁體中文寫的 Agent Skill。將音樂、插畫、影片或字幕組成可編輯的 720p 工程，也可以只研究一支參考片。後續由不同 Agent 接手時，靠時間軸、樣式檔、評審筆記與版本紀錄延續工作。
+
+![PHASE 原創示範片的四個鏡頭](docs/phase.jpg)
+
+*PHASE* 為八秒示範。四幅唱片插畫與雙聲道配樂均由附帶的 Python 程式產生，安裝後不需生圖服務、影片 API 或私人素材即可重建。
+
+[閱讀技能](skills/video-studio/SKILL.md) · [下載版本](https://github.com/peter322930-wq/video-making/releases) · [工程格式](skills/video-studio/references/project.md) · [如何迭代](skills/video-studio/references/trials.md)
+
+## 交給 Agent
+
+**製作新片**
+
+> 使用 $video-studio，把我給的音樂和插畫做成 720p60 的日文歌詞 PV。先驗證最難的副歌，再做完整成片。第二次副歌改變視角與文字節奏。交付 MP4、封面、字幕、可編輯工程和檢查報告。
+
+**從影片改進技能**
+
+> 使用 $video-studio，只研究這支參考片 00:20 到 00:36 怎麼讓字幕跟上快切。附時間碼區分觀察和推測，用我現在的素材做 A/B。這次只改文字進場，保留原版。通過後另存為「快歌」風格，把適用條件和反例交給下一位 Agent。
+
+**客製化其他類型**
+
+> 使用 $video-studio，整理這段螢幕錄影，剪成新手教學。保留操作與結果，減少運鏡，文字避開按鈕。先另存教學風格，沿用原片幀率。
+
+也可只要求研究、字幕校時、轉檔、壓縮、分卷或驗收。影片與程式要在具備本機檔案及相依工具的環境中執行。純對話環境可讀指引、做分鏡和評審，不能憑文字確認渲染結果。
+
+## 安裝
+
+選擇一種方式。安裝前可直接審查 [skills/video-studio](skills/video-studio) 中的指引及腳本。ZIP 解壓後要讓 `SKILL.md` 位於技能目錄第一層，旁邊有 `scripts`、`references`、`assets`。
+
+| 環境 | 放置方式 |
+| --- | --- |
+| Codex | 將 `skills/video-studio` 複製到 `~/.agents/skills/video-studio`，或專案內的 `.agents/skills/video-studio` |
+| Claude Code | 複製到 `~/.claude/skills/video-studio` 或專案內的 `.claude/skills/video-studio` |
+| 其他 Agent | 使用支援 Agent Skills 的匯入功能，或請它先讀 [SKILL.md](skills/video-studio/SKILL.md)，再按需求讀相關指引 |
+
+支援 Skills CLI 時可從 GitHub 選裝這一項。
+
+```sh
+npx skills add peter322930-wq/video-making --skill video-studio
+```
+
+## 本機跑一次
+
+需要 Python 3.10 以上、含 libx264 的 FFmpeg 6 以上和 ffprobe。繁中或日文字請安裝合適字型，Linux 建議 Noto CJK。下列指令使用 macOS 或 Linux 的 shell。Windows 可用 `.venv\Scripts\Activate.ps1` 啟用虛擬環境。使用套件安裝者可直接在技能資料夾執行後半段。
+
+```sh
+git clone https://github.com/peter322930-wq/video-making.git
+cd video-making
+python3 -m venv .venv
+source .venv/bin/activate
+cd skills/video-studio
+python -m pip install -r requirements.txt
+python scripts/studio.py init work/phase
+python scripts/studio.py render work/phase --out work/v1
+```
+
+打開 `work/v1/film.mp4`。同一目錄有封面、分鏡表、縮圖、字幕及檢查報告。預設 1280 × 720、60 fps、H.264 CRF 20、AAC、MP4 faststart。每次指定新的輸出目錄，保留母檔與舊版本。自己的素材請放到版本庫外的工作資料夾，另以 `init 路徑 --blank` 開新工程。
+
+## 依任務選工具
+
+| 需求 | 詳細指引 | 能力與限制 |
+| --- | --- | --- |
+| 美術、聲音與分鏡 | [導演指引](skills/video-studio/references/direction.md) | 角色一致性、段落變化、畫面安全區和難段試剪 |
+| 新參考影片或原曲 | [研究](skills/video-studio/references/study.md) | 在本機抽幀、取色、推測剪接點與節拍，輸出數值及帶時間碼的圖表。需複聽及回看 |
+| 歌詞與字幕 | [匯入](skills/video-studio/references/captions.md) | 單軌純文字 SRT 或單一時間戳 LRC，生成新時間軸供審閱 |
+| 剪輯與動態文字 | [工程規格](skills/video-studio/references/project.md) | 混用圖片、影片、純色、推拉、轉場及文字。使用單一預混音軌 |
+| 壓縮與驗收 | [交付](skills/video-studio/references/deliver.md) | 原幀率、可選容量目標、原 AAC 核對、時間戳、完整解碼與 ZIP 分卷 |
+| 風格迭代 | [A/B 評審](skills/video-studio/references/trials.md) | 一次改一項，鎖定基準素材與樣式。不同時段比較後另存設定 |
+| 未來擴充 | [維護方式](skills/video-studio/references/extend.md) | 新增轉場、風格、偵測方法、跨 Agent 交接與回退 |
+
+## 餵一支新影片
+
+在技能資料夾執行。下例以已建立的示範工程試改，將 `reference.mp4` 換成可使用的本機影片。
+
+```sh
+python scripts/study.py reference.mp4 --out work/research
+python scripts/studio.py experiment work/phase --study work/research/study.json --set entry_frames=8 --out work/trial
+python scripts/studio.py render work/phase --style work/trial/B.json --out work/v2
+```
+
+對照 v1 和 v2。按[評分準則](skills/video-studio/references/iteration.md)填寫 `work/trial/trial.json`。只要資料不足就留待複核。已有比較證據時執行下面指令。
+
+```sh
+python scripts/studio.py decide work/phase --trial work/trial --out work/decision
+```
+
+只有明確採用、兩段目標都改善且其他指標無退步、檢查全通過時，才會寫入 `accepted.json`。往後將檔案連同適用條件交給 Agent，用 `--style` 指定即可。省略參數便回到原版。指定偏好也可直接另存樣式，與經過實驗的改善分開記錄。
+
+內建渲染器適合 2D 動態設計和基本剪輯。複雜逐格角色表演、三維或多軌混音可用專業工具製作，再接回同一套驗收流程。工具不會訓練模型、自行更動共享設定或上傳你的影片。分享前檢查素材權利、個資、縮圖、字幕和檔案路徑。
+
+## 維護
+
+從倉庫根目錄執行 `python -m unittest discover -s tests -v`。修改後用原創示範驗證完整工作流，確認新設定不會破壞既有工程。詳見 [AGENTS.md](AGENTS.md)。

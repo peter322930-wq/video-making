@@ -1,0 +1,258 @@
+"""Small frame compositor. All shots and captions use absolute, half-open frame ranges."""
+
+import subprocess as sp
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from timeline import H, W, asset, check
+
+FF = ["ffmpeg", "-v", "error", "-nostdin", "-xerror", "-threads", "2", "-filter_threads", "2"]
+
+
+def smooth(t):
+    return t * t * (3 - 2 * t)
+
+
+def ease(t):
+    return 1 - (1 - t) ** 3
+
+
+def font_path(root, s, text):
+    if s["font"]:
+        return str(asset(root, s["font"]))
+    if not text.isascii():
+        bases = [
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+            "/System/Library/Fonts/PingFang.ttc",
+            "C:/Windows/Fonts/msjhbd.ttc",
+        ]
+    else:
+        bases = [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+        ]
+    return next((p for p in bases if Path(p).is_file()), None)
+
+
+def typeset(root, s, text, px, minpx, max_width, max_height, vertical=False):
+    path = font_path(root, s, text)
+    if not path and not text.isascii():
+        raise ValueError("Provide a project-relative font for non-ASCII text")
+    for size in range(px, minpx - 1, -2):
+        font = ImageFont.truetype(path, size) if path else ImageFont.load_default(size=size)
+        lines = list(text) if vertical else [text]
+        boxes = [font.getbbox(t) for t in lines]
+        width = max(right - left for left, _, right, _ in boxes)
+        step = max(size + 3, max(b - t for _, t, _, b in boxes))
+        height = step * len(lines) if vertical else boxes[0][3] - boxes[0][1]
+        if width > max_width or height > max_height or not width or not height:
+            continue
+        mask = Image.new("L", (width, height))
+        for i, (t, (x0, y0, x1, y1)) in enumerate(zip(lines, boxes)):
+            x = (width - x1 + x0) // 2 - x0
+            y = i * step - y0 + ((step - y1 + y0) // 2 if vertical else 0)
+            ImageDraw.Draw(mask).text((x, y), t, font=font, fill=255)
+        return mask
+    raise ValueError(f"Text does not fit. Split or shorten: {text}")
+
+
+def lettering(root, s, cue):
+    kind = cue.get("layout", "caption")
+    is_panel = kind in ("caption", "banner", "vertical")
+    vert = kind == "vertical"
+    max_width = min(cue.get("max_width", W), W - 2 * s["safe_x"])
+    if kind in ("left", "right"):
+        max_width = min(max_width, 568)
+    max_height = H - 2 * s["safe_y"]
+    color = cue.get("color", "paper")
+    accent = s[cue.get("mark", "accent")]
+    panel = s["paper" if color == "ink" else "ink"]
+    pad = 20 if is_panel else 0
+    size = s["caption_px"] if kind == "caption" else s["title_px"]
+    body = typeset(root, s, cue["text"], size, 26, max_width - 2 * pad, max_height - 2 * pad, vert)
+    label = cue.get("label")
+    if label:
+        small = typeset(root, s, label, 19, 14, max_width - 64, 35)
+    w = max(body.width + 2 * pad, small.width + 64 if label else 0)
+    h = body.height + 2 * pad + (small.height + 27 if label else 0)
+    check(h <= max_height, "Text block outside safe area")
+    block = Image.new("RGBA", (w, h), panel if is_panel else (0, 0, 0, 0))
+    shift = (
+        w - pad - body.width
+        if kind == "right"
+        else (w - body.width) // 2
+        if kind == "center"
+        else pad
+    )
+    block.paste(s[color], (shift, h - pad - body.height, shift + body.width, h - pad), body)
+    draw = ImageDraw.Draw(block)
+    if label:
+        x = (
+            w - small.width - 64
+            if kind == "right"
+            else (w - small.width - 64) // 2
+            if kind == "center"
+            else 0
+        )
+        draw.rectangle((x, small.height // 2 - 2, x + 44, small.height // 2 + 2), fill=accent)
+        block.paste(s[color], (x + 64, 0, x + 64 + small.width, small.height), small)
+    if is_panel:
+        draw.rectangle((0, 0, 5, h) if not vert else (0, 0, w, 5), fill=accent)
+    x = (
+        s["safe_x"]
+        if kind == "left"
+        else W - s["safe_x"] - w
+        if kind in ("right", "vertical")
+        else (W - w) // 2
+    )
+    y = H - h - s["safe_y"] if kind == "caption" else (H - h) // 2
+    return x, y, block
+
+
+def overlay(frame, s, cue, block, n):
+    x, y, b = block
+    duration = min(s["entry_frames"], (cue["end"] - cue["start"]) // 2)
+    t = ease(min(1, (n - cue["start"] + 1) / duration)) if duration else 1
+    if t < 1:
+        # Reveal from the reading edge, keeping the moving fragment inside its final bounds.
+        if cue.get("layout") == "vertical":
+            b = b.crop((0, 0, b.width, max(1, round(b.height * t))))
+        elif cue.get("layout") == "right":
+            start = round((b.width - 1) * (1 - t))
+            x += start
+            b = b.crop((start, 0, b.width, b.height))
+        else:
+            b = b.crop((0, 0, max(1, round(b.width * t)), b.height))
+    frame.paste(b, (x, y), b)
+
+
+def transition(last, current, mode, t):
+    if mode == "dissolve":
+        return Image.blend(last, current, smooth(t))
+    mask = Image.new("L", (W, H))
+    d = ImageDraw.Draw(mask)
+    if mode == "iris":
+        r = round(736 * ease(t))
+        d.ellipse((640 - r, 360 - r, 640 + r, 360 + r), fill=255)
+    if mode == "wipe":
+        x = round((W + 210) * smooth(t))
+        d.polygon([(0, 0), (x, 0), (x - 210, H), (0, H)], fill=255)
+    if mode == "blinds":
+        for j in range(8):
+            amount = min(1, max(0, 1.4 * t - 0.4 * j / 7))
+            if amount > 0:
+                d.rectangle((j * 160, 0, j * 160 + 159, round(H * ease(amount))), fill=255)
+    return Image.composite(current, last, mask)
+
+
+def clip(root, shot, fps, first, count):
+    src = asset(root, shot["source"])
+    seek = shot.get("trim_s", 0)
+    skip = first - shot["start"]
+    fit = shot.get("fit", "cover")
+    ratio = "max" if fit == "cover" else "min"
+    # Apply input display aspect ratio before making square pixels.
+    vf = (
+        f"fps={fps}:start_time=0,trim=start_frame={skip},setpts=PTS-STARTPTS,scale=2*{ratio}(640\\,round(360*dar)):2*{ratio}(360\\,round(640/dar)):flags=lanczos,setsar=1,"
+        + ("crop=1280:720" if fit == "cover" else "pad=1280:720:(ow-iw)/2:(oh-ih)/2:black")
+    )
+    cmd = FF + [
+        "-protocol_whitelist",
+        "file,pipe",
+        "-ss",
+        str(seek),
+        "-i",
+        src,
+        "-map",
+        "0:v:0",
+        "-vf",
+        vf,
+        "-fps_mode",
+        "passthrough",
+        "-frames:v",
+        str(count),
+        "-pix_fmt",
+        "rgb24",
+        "-f",
+        "rawvideo",
+        "-",
+    ]
+    with sp.Popen(cmd, stdout=sp.PIPE) as decoder:
+        try:
+            for i in range(count):
+                block = decoder.stdout.read(W * H * 3)
+                check(len(block) == W * H * 3, f"Video too short at frame {first + i}: {src.name}")
+                yield Image.frombytes("RGB", (W, H), block)
+            check(decoder.wait() == 0, "FFmpeg clip decoding failed")
+        finally:
+            if decoder.poll() is None:
+                decoder.terminate()
+
+
+def shot_frames(root, s, shot, fps, first, end):
+    if shot["kind"] == "clip":
+        yield from clip(root, shot, fps, first, end - first)
+        return
+    if shot["kind"] == "solid":
+        base = Image.new("RGB", (W, H), s[shot.get("color", "ink")])
+    else:
+        with Image.open(asset(root, shot["source"])) as im:
+            base = ImageOps.exif_transpose(im).convert("RGBA")
+            canvas = Image.new("RGB", base.size, s[shot.get("color", "ink")])
+            canvas.paste(base, (0, 0), base)
+            base = canvas
+    if shot.get("fit", "cover") == "contain":
+        base = ImageOps.pad(base, (W, H), color=s[shot.get("color", "ink")])
+    x, y = shot.get("focus", [0.5, 0.5])
+    a, b = shot.get("zoom", [1, 1])
+    width, height = base.size
+    for n in range(first, end):
+        t = smooth((n - shot["start"]) / max(1, shot["end"] - shot["start"] - 1))
+        z = 1 + (a + (b - a) * t - 1) * s["motion"]
+        scale = min(width / W, height / H) / z
+        dx = (width - W * scale) * x
+        dy = (height - H * scale) * y
+        # Fractional source coordinates avoid stair-stepping during slow camera moves.
+        yield base.resize(
+            (W, H),
+            Image.Resampling.BICUBIC,
+            box=(dx, dy, min(width, dx + W * scale), min(height, dy + H * scale)),
+        )
+
+
+def frames(root, p, s, start, end):
+    cues = p["cues"]
+    cue_id = 0
+    last = None
+
+    @lru_cache(maxsize=3)
+    def layer(i):
+        return lettering(root, s, cues[i])
+
+    for idx, shot in enumerate(p["shots"]):
+        first, stop = max(start, shot["start"]), min(end, shot["end"])
+        if first >= stop:
+            continue
+        mode = shot.get("transition", "cut")
+        duration = min(s["transition_frames"], shot["end"] - shot["start"])
+        if last is None and idx and mode != "cut" and first < shot["start"] + duration:
+            # A trim beginning inside a transition must show the same background as a full build.
+            last = list(
+                shot_frames(
+                    root, s, p["shots"][idx - 1], p["fps"], shot["start"] - 1, shot["start"]
+                )
+            )[0]
+        for n, im in enumerate(shot_frames(root, s, shot, p["fps"], first, stop), first):
+            age = n - shot["start"]
+            bg = im
+            if mode != "cut" and age < duration:
+                im = transition(last, im, mode, (age + 1) / duration)
+            if n == stop - 1:
+                last = bg.copy()
+            while cue_id < len(cues) and cues[cue_id]["end"] <= n:
+                cue_id += 1
+            if cue_id < len(cues) and cues[cue_id]["start"] <= n:
+                overlay(im, s, cues[cue_id], layer(cue_id), n)
+            yield n, im
