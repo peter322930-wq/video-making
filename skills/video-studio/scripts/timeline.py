@@ -10,7 +10,7 @@ from PIL import ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 W, H = 1280, 720
 COLORS = ("paper", "ink", "accent", "spark")
-LAYOUTS = ("left", "right", "center", "caption", "vertical", "banner")
+LAYOUTS = ("left", "right", "center", "caption", "vertical", "banner", "subtitle")
 TRANSITIONS = ("cut", "iris", "wipe", "blinds", "dissolve", "mosaic")
 KINDS = ("still", "clip", "solid")
 
@@ -147,7 +147,7 @@ def load_project(root, style=None):
         check(
             set(x)
             <= set(
-                "start end kind source focus zoom transition transition_frames event fit trim_s color highlights".split()
+                "start end kind source focus zoom transition transition_frames event fit trim_s color highlights dialogue".split()
             ),
             name + " has unknown keys",
         )
@@ -164,6 +164,10 @@ def load_project(root, style=None):
             x["kind"] in KINDS and x.get("transition", "cut") in TRANSITIONS,
             name + " unknown kind or transition",
         )
+        if "dialogue" in x:
+            from story import validate_shot
+
+            validate_shot(x, name)
         if i == 0:
             check(x.get("transition", "cut") == "cut", "First shot must start with a cut")
         if "transition_frames" in x:
@@ -228,6 +232,10 @@ def load_project(root, style=None):
                 x.get("layout") in ("left", "right", "center"),
                 name + " label requires hero layout",
             )
+    if any("dialogue" in shot for shot in p["shots"]):
+        from story import dialogue_cues
+
+        dict(dialogue_cues(p))
     return p, s
 
 

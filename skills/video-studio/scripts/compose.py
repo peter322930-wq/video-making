@@ -4,7 +4,7 @@ import subprocess as sp
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 from timeline import H, W, asset, check
 
 FF = ["ffmpeg", "-v", "error", "-nostdin", "-xerror", "-threads", "2", "-filter_threads", "2"]
@@ -76,6 +76,13 @@ def typeset(root, s, text, px, minpx, max_width, max_height, vertical=False, bea
     raise ValueError(f"Text does not fit. Split or shorten: {text}")
 
 
+def outlined(mask, fill, edge):
+    block = Image.new("RGBA", mask.size, edge)
+    block.putalpha(mask.filter(ImageFilter.MaxFilter(9)))
+    block.paste(fill, (0, 0, *mask.size), mask)
+    return block
+
+
 def lettering(root, s, cue):
     kind = cue.get("layout", "caption")
     is_panel = kind in ("caption", "banner", "vertical")
@@ -88,6 +95,20 @@ def lettering(root, s, cue):
     accent = s[cue.get("mark", "accent")]
     panel = s["paper" if color == "ink" else "ink"]
     pad = 20 if is_panel else 0
+    if kind == "subtitle":
+        body = typeset(
+            root, s, cue["text"], s["caption_px"], 24, max_width - 10, 57, beats=cue.get("beats")
+        )
+        mask = ImageOps.expand(body, border=5)
+        block = outlined(mask, s[color], panel)
+        if "beats" in cue:
+            block.info["groups"] = (
+                mask,
+                ImageOps.expand(body.info["order"], border=5),
+                s[color],
+                panel,
+            )
+        return (W - block.width) // 2, H - s["safe_y"] - block.height, block
     size = s["caption_px"] if kind == "caption" else s["title_px"]
     body = typeset(
         root,
@@ -145,6 +166,16 @@ def lettering(root, s, cue):
 
 def overlay(frame, s, cue, block, n):
     x, y, b = block
+    if cue.get("layout") == "subtitle":
+        beats = cue.get("beats")
+        if beats and n < beats[-1]["at"]:
+            mask, order, fill, edge = b.info["groups"]
+            count = sum(beat["at"] <= n for beat in beats)
+            visible = mask.copy()
+            visible.paste(0, (0, 0, *mask.size), order.point(lambda i: 255 if i > count else 0))
+            b = outlined(visible, fill, edge)
+        frame.paste(b, (x, y), b)
+        return
     if "beats" in cue:
         beats = cue["beats"]
         if n < beats[-1]["at"]:
@@ -296,12 +327,26 @@ def highlight(frame, mark, n, style):
 
 def frames(root, p, s, start, end):
     cues = p["cues"]
+    from story import dialogue_cues
+
+    dialogue = dict(dialogue_cues(p))
     cue_id = 0
     last = None
 
     @lru_cache(maxsize=3)
     def layer(i):
         return lettering(root, s, cues[i])
+
+    def images(idx, first, stop):
+        item = p["shots"][idx]
+        if idx in dialogue:
+            from story_art import stage
+
+            draw = stage(root, s, item, dialogue[idx], p["fps"])
+            for n in range(first, stop):
+                yield draw(n)
+        else:
+            yield from shot_frames(root, s, item, p["fps"], first, stop)
 
     for idx, shot in enumerate(p["shots"]):
         first, stop = max(start, shot["start"]), min(end, shot["end"])
@@ -315,12 +360,8 @@ def frames(root, p, s, start, end):
         )
         if last is None and idx and mode != "cut" and first < shot["start"] + duration:
             # A trim beginning inside a transition must show the same background as a full build.
-            last = list(
-                shot_frames(
-                    root, s, p["shots"][idx - 1], p["fps"], shot["start"] - 1, shot["start"]
-                )
-            )[0]
-        for n, im in enumerate(shot_frames(root, s, shot, p["fps"], first, stop), first):
+            (last,) = images(idx - 1, shot["start"] - 1, shot["start"])
+        for n, im in enumerate(images(idx, first, stop), first):
             age = n - shot["start"]
             bg = im
             if mode == "mosaic" and age < duration:

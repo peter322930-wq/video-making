@@ -4,65 +4,18 @@
 import argparse
 import shutil
 import subprocess as sp
-import wave
 from pathlib import Path
 
 import numpy as np
 import studio
+from narration import FPS, SAMPLES, voice_samples, write_mix
 from PIL import Image, ImageDraw
 from site_capture import capture
 from site_script import draft
+from story import PRESENTATIONS, dialogue_file, wrap
 from timeline import ROOT, asset, check, fresh, load_project, read, save
 
-FPS, RATE = 60, 48000
-SAMPLES = RATE // FPS
 KINDS = ("start", "link", "page", "detail", "scroll")
-
-
-def voice_samples(speaker, text, wav):
-    speaker.speak(text, wav)
-    data = sp.check_output(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-protocol_whitelist",
-            "file,pipe",
-            "-i",
-            wav,
-            "-ar",
-            str(RATE),
-            "-ac",
-            "1",
-            "-f",
-            "f32le",
-            "-",
-        ]
-    )
-    voice = np.frombuffer(data, dtype="<f4")
-    check(
-        0 < len(voice) <= RATE * 60 and np.all(np.isfinite(voice)),
-        "Invalid narration length or samples",
-    )
-    volume = float(np.sqrt(np.mean(voice**2)))
-    check(volume > 0.001, "Silent narration")
-    return voice * min(0.87 / np.max(np.abs(voice)), 0.145 / volume)
-
-
-def bed(length):
-    """A soft, original plucked motif beneath the voice."""
-    track = np.zeros(length, dtype=np.float32)
-    for i, start in enumerate(range(0, length, RATE // 2)):
-        note = (50, 57, 64, 69, 54, 62, 69, 76, 43, 55, 59, 66, 45, 57, 64, 71)[i % 16]
-        part = track[start : start + RATE * 2]
-        t = np.arange(len(part)) / RATE
-        angle = 2 * np.pi * 440 * 2 ** ((note - 69) / 12) * t
-        gain = 0.024 * np.minimum(1, t * 90) * np.exp(-3.2 * t)
-        part += gain * (np.sin(angle) + 0.18 * np.sin(2 * angle))
-    tail = min(RATE, length)
-    track[-tail:] *= np.linspace(1, 0, tail)
-    return track
 
 
 def plate(src, dst, index, total, style):
@@ -78,7 +31,8 @@ def plate(src, dst, index, total, style):
     canvas.save(dst)
 
 
-def compose(root, speaker, music=True):
+def compose(root, speaker, music=True, presentation="standard"):
+    check(presentation in PRESENTATIONS, "Unknown presentation")
     scenes = read(root / "capture.json")
     script = read(root / "script.json")
     check(
@@ -152,12 +106,9 @@ def compose(root, speaker, music=True):
             dict(start=start + max(0, lead - 6), end=end - 4, text=text, layout="caption")
         )
         start = end
-    mix = np.concatenate(blocks)
-    if music:
-        mix += bed(len(mix))
-    with wave.open(str(media / "mix.wav"), "wb") as out:
-        out.setparams((1, 2, RATE, len(mix), "NONE", "not compressed"))
-        out.writeframes(np.rint(np.clip(mix, -1, 1) * 32767).astype("<i2").tobytes())
+    if presentation == "story":
+        blocks = wrap(root, project, style, "url", speaker, blocks)
+    write_mix(media, blocks, music)
     save(root / "project.json", project)
     save(root / "style.json", style)
     return load_project(root)
@@ -179,11 +130,18 @@ def collect(root, args):
         )
         lines = draft(scenes)
     save(root / "capture.json", scenes)
+    if getattr(args, "presentation", "standard") == "story":
+        source = getattr(args, "dialogue", None)
+        if not source and args.from_capture and (old / "dialogue.json").exists():
+            source = asset(old, "dialogue.json")
+        dialogue_file(root, "url", source)
     save(root / "script.json", lines)
     print(
         f"{len(scenes)} scenes. Review {root / 'script.json'} and screens/ before sharing.",
         flush=True,
     )
+    if getattr(args, "presentation", "standard") == "story":
+        print(f"Review {root / 'dialogue.json'} for the two speakers and their closing lines.")
     if len(scenes) == 1:
         print("Only the opening view was verified. This is a single-page overview.")
 
@@ -209,7 +167,11 @@ def main():
     )
     parser.add_argument("--model", type=Path, help="Local Mandarin Piper .onnx file")
     parser.add_argument("--no-music", action="store_true")
+    parser.add_argument("--presentation", choices=PRESENTATIONS, default="standard")
+    parser.add_argument("--dialogue", type=Path, help="Local story dialogue JSON")
     args = parser.parse_args()
+    if args.dialogue and args.presentation != "story":
+        parser.error("--dialogue requires --presentation story")
     try:
         root = args.out.resolve()
         fresh(root)
@@ -218,7 +180,7 @@ def main():
             return
         from mandarin import Speaker
 
-        p, s = compose(root, Speaker(args.model), not args.no_music)
+        p, s = compose(root, Speaker(args.model), not args.no_music, args.presentation)
         studio.inspect_project(root, p, s)
         studio.render(root, p, s, root / "final", 0, None)
     except (

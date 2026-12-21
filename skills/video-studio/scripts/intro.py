@@ -50,7 +50,13 @@ def music(path):
         out.writeframes(np.repeat(np.rint(mix * 10500).astype("<i2"), 2).tobytes())
 
 
-def build(root, mode):
+def build(root, mode, presentation="standard", speaker=None, dialogue=None):
+    from story import PRESENTATIONS, wrap
+    from timeline import check
+
+    check(presentation in PRESENTATIONS, "Unknown presentation")
+    story = presentation == "story"
+    check(story or (speaker is None and dialogue is None), "Voice and dialogue require story mode")
     import parcel
     import tracking
 
@@ -79,8 +85,18 @@ def build(root, mode):
     )
     media = root / "media"
     media.mkdir()
+    blocks = []
+    b = 0
     for i, (label, body) in enumerate(STORIES[mode]):
-        a, b = i * 180, (i + 1) * 180
+        a, b = b, b + 180
+        if story:
+            from narration import SAMPLES, voice_samples
+
+            voice = voice_samples(speaker, body, media / f"core-{i + 1}.wav") if speaker else []
+            b = a + max(180, 18 + (len(voice) + SAMPLES - 1) // SAMPLES + 22)
+            segment = np.zeros((b - a) * SAMPLES, dtype=np.float32)
+            segment[18 * SAMPLES : 18 * SAMPLES + len(voice)] = voice
+            blocks.append(segment)
         filename = f"{i + 1:02}.png"
         image = source.paint([2, 0, 1, 3][i] if brand else i)
         if brand:
@@ -112,6 +128,13 @@ def build(root, mode):
             )
         project["shots"].append(shot)
         project["cues"].append(cue)
-    music(media / "loop.wav")
+    if story:
+        from narration import write_mix
+
+        blocks = wrap(root, project, style, mode, speaker, blocks, dialogue)
+        project["audio"] = "media/mix.wav"
+        write_mix(media, blocks)
+    else:
+        music(media / "loop.wav")
     save(root / "project.json", project)
     save(root / "style.json", style)

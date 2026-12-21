@@ -1,6 +1,6 @@
 ---
 name: video-studio
-description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動態歌詞、行業與產業解說、企業介紹、網站導覽、從網址擷取操作畫面並合成中文旁白、軟體操作示範、短片、教學、訪談剪輯、參考影片分析、製作流程與風格迭代、FFmpeg 壓縮與驗收。Use for video production, industry explainers, company profiles, URL to video with Mandarin voiceover, website walkthroughs, motion typography, reference analysis, storyboard, style A/B tests and video delivery."
+description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動態歌詞、行業與產業解說、企業介紹、情境動畫解說、維思維風格的角色對話與圖解、網站導覽、從網址擷取操作畫面並合成中文旁白、軟體操作示範、短片、教學、訪談剪輯、參考影片分析、製作流程與風格迭代、FFmpeg 壓縮與驗收。Use for video production, industry explainers, animated storytelling, company profiles, URL to video with Mandarin voiceover, website walkthroughs, motion typography, reference analysis, storyboard, style A/B tests and video delivery."
 ---
 
 # Video Studio
@@ -19,6 +19,12 @@ description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動
 
 若使用者只問可行性或明示等待，先回答並等待指示。其餘情況沿用已確認的決定。只問真正影響製作的缺項。讀得到的設定、素材、影片及使用說明先自行核對。
 
+## 介紹片先選風格
+
+先讀[情境解說與選擇方式](references/story.md)。題材（產業、企業、網站）和敘事方式分開選。若指定「維思維風格」「故事版」「情境動畫解說」或 `story`，在建立介紹片或網址導覽時加 `--presentation story`。用原創角色提出生活問題，以反打、氣泡和視覺證據講解，再回到角色的決定。保留網站實際操作，不用角色遮住畫面。需要中文配音的介紹範本加 `--narrate`，網站流程自帶旁白。
+
+若指定「直接示範」「標準介紹」「不要角色」或 `standard`，使用 `--presentation standard`。未指定時沿用已確認偏好，沒有偏好就照原本的標準流程做。使用者要先選時，簡列兩種風格並各給一句切合題材的開場，等選定再開始。可用 `python scripts/studio.py styles` 查看選項。只有網址且未要求挑選時直接執行。記錄本次選擇，不因一次參考改變其他專案的預設。
+
 ## 開始前
 
 1. 找到本檔所在目錄。下列指令以此為基準。把 `work` 換成專案專用的可寫目錄，最好在技能與版本庫之外。各次輸出使用新的目錄，保留原始檔。執行需要 Python 3.10+、FFmpeg 6+、ffprobe、libx264 和 `requirements.txt` 列出的套件。請在隔離環境安裝。
@@ -27,7 +33,7 @@ description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動
 
 ## 只有網址時
 
-在做網站影片的情境下，使用者只給網址就依[網址成片](references/website.md)執行。Agent 自行用 `scripts/website.py` 擷取公開畫面、核對網站價值與可重現的路徑，改寫文案，再用 `--from-capture` 製作繁中字幕和中文旁白影片。不要要求使用者自行準備錄影或講稿。只有實際確認過的畫面可當示範，避免登入、提交及交易。只要求分析網站時不啟動製片。
+在做網站影片的情境下，使用者只給網址就依[網址成片](references/website.md)執行。Agent 自行用 `scripts/website.py` 擷取公開畫面、核對網站價值與可重現的路徑，改寫文案，情境版另改寫 `dialogue.json`，在擷取與合成時均加上 `--presentation story`。再用 `--from-capture` 製作繁中字幕和中文旁白影片。不要要求使用者自行準備錄影或講稿。只有實際確認過的畫面可當示範，避免登入、提交及交易。只要求分析網站時不啟動製片。
 
 ## 介紹片快速入口
 

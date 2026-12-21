@@ -12,15 +12,25 @@ from tempfile import TemporaryDirectory
 
 from compose import FF, frames, lettering
 from PIL import Image, ImageDraw
+from story import PRESENTATIONS, dialogue_cues
 from timeline import ROOT, asset, check, fresh, load_project, manifest, read, save, sha
 
 
-def init(root, blank, pulse=False, intro=None):
+def init(
+    root, blank, pulse=False, intro=None, presentation="standard", speaker=None, dialogue=None
+):
+    check(presentation in PRESENTATIONS, "Unknown presentation")
+    if presentation == "story":
+        check(intro and not (blank or pulse), "--presentation story requires --intro")
+    else:
+        check(
+            speaker is None and dialogue is None, "Voice and dialogue require --presentation story"
+        )
     fresh(root)
     if intro:
         from intro import build
 
-        build(root, intro)
+        build(root, intro, presentation, speaker, dialogue)
         print(root / "project.json")
         return
     p = read(ROOT / "assets" / ("pulse.json" if pulse else "project.json"))
@@ -72,6 +82,10 @@ def write_timing(p, dst, start, end):
 
 
 def inspect_project(root, p, s):
+    for i, cues in dialogue_cues(p):
+        from story_art import stage
+
+        stage(root, s, p["shots"][i], cues, p["fps"])
     for cue in p["cues"]:
         lettering(root, s, cue)
     total = p["shots"][-1]["end"]
@@ -247,6 +261,7 @@ def render(root, p, s, dst, start, end):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(required=True, dest="action")
+    sub.add_parser("styles", help="List the available introduction styles")
     for key in ["init", "check", "render", "experiment", "decide"]:
         cmd = sub.add_parser(key)
         cmd.add_argument("project", type=Path)
@@ -255,12 +270,23 @@ def main():
         if key in ("render", "check"):
             cmd.add_argument("--style", type=Path)
         if key == "init":
+            cmd.add_argument(
+                "--presentation",
+                choices=PRESENTATIONS,
+                default="standard",
+                help="Use story for an animated conversation around an intro",
+            )
+            cmd.add_argument("--dialogue", type=Path, help="Local story dialogue JSON")
+            cmd.add_argument(
+                "--narrate", action="store_true", help="Voice the story with Mandarin Piper"
+            )
+            cmd.add_argument("--model", type=Path, help="Local Mandarin model for --narrate")
             template = cmd.add_mutually_exclusive_group()
             template.add_argument("--blank", action="store_true")
             template.add_argument(
                 "--intro",
                 choices=("industry", "company", "website"),
-                help="Editable 12-second introductory film with original sample media",
+                help="Editable introductory film with original sample media (standard: 12 seconds)",
             )
             template.add_argument(
                 "--pulse",
@@ -276,10 +302,28 @@ def main():
         if key == "decide":
             cmd.add_argument("--trial", type=Path, required=True)
     args = ap.parse_args()
+    if args.action == "styles":
+        print("standard  標準介紹（預設）  直接講解流程或操作")
+        print("story     情境動畫解說      角色提問、對話氣泡、示範、回到角色")
+        print("studio.py init DIR --intro industry --presentation story")
+        print("website.py URL --out DIR --presentation story")
+        return
     root = args.project.resolve()
     try:
         if args.action == "init":
-            return init(root, args.blank, args.pulse, args.intro)
+            check(not args.model or args.narrate, "--model requires --narrate")
+            speaker = None
+            if args.narrate:
+                check(
+                    args.intro and args.presentation == "story",
+                    "--narrate requires --intro and --presentation story",
+                )
+                from mandarin import Speaker
+
+                speaker = Speaker(args.model)
+            return init(
+                root, args.blank, args.pulse, args.intro, args.presentation, speaker, args.dialogue
+            )
         if args.action == "experiment":
             from trials import experiment
 

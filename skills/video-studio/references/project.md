@@ -44,6 +44,10 @@ python scripts/studio.py render work/phase --out work/phase-v1
 
 `init work/new --intro industry` 產生產業範本。另可選 `company` 或 `website`，與 `--blank`、`--pulse` 互斥。每鏡可選用 [`highlights`](intros.md) 在指定的絕對幀區間加框，適用於截圖、影片和圖表。座標以最終輸出為準，框線在轉場後、字幕前繪製。可在個別框線加上 `"pointer": true`，以動畫指標引導視線，預設關閉。[網址成片](website.md)會自動為已核實的操作目標加上指標。重剪時須同步移動標示和字幕。
 
+### 情境動畫解說
+
+`init work/story --intro industry --presentation story` 產生可編輯的角色對話、圖解和收尾。詳見[情境動畫指南](story.md)。版本 1 的 `solid` 鏡頭可以加 `dialogue` 指定角色、左右站位、表情和逐幀開口。此類鏡頭需要一至兩句完全在鏡內的 `subtitle`，不能同時指定其他背景或重點框。舊工程不需要增加欄位。
+
 ### 可選的節奏示範
 
 ```sh
@@ -67,7 +71,7 @@ python scripts/studio.py render work/pulse --out work/pulse-v1
 
 - `cues` 為按時間排序的單軌短句，可跨鏡、留空，不能重疊。每句必填 `start`、`end`、`text`。可選 `max_width` 以像素縮小排版範圍。超寬會縮字至下限，仍不合就停止。請把長句按語義分段。既有 SRT / LRC 可用[匯入工具](captions.md)。
 - 需要在同一行逐詞顯示時，參考[分組顯字](beat-text.md)。`beats` 使用全片絕對幀，預留完整文字的空間，不會在每次起音時重新置中。
-- `layout` 可取 `left`、`right`、`center` 大字加可選 `label` 小標，或 `caption` 底部字幕、`banner` 中央色帶、`vertical` 右方逐字直排。直排適合短的中日文關鍵字，複雜標點與合字需另排。字幕和色帶使用對比底。留意背景與標記的對比。
+- `layout` 可取 `left`、`right`、`center` 大字加可選 `label` 小標，或 `subtitle` 底部描邊字幕、`caption` 底部色塊字幕、`banner` 中央色帶、`vertical` 右方逐字直排。直排適合短的中日文關鍵字，複雜標點與合字需另排。描邊字幕直接顯示整句，普通鏡頭亦可用 `beats` 分組顯示。色塊字幕和色帶使用對比底。留意背景與標記的對比。
 - `color` 文字、`mark` 標記均引用 `ink`、`paper`、`accent`、`spark` 其中一色。樣式檔用六位十六進位色碼。大字與字幕字級分別為 `title_px` 和 `caption_px`，安全區為 `safe_x`、`safe_y`。`entry_frames` 從短句起點算起，最多使用該句一半時間。`transition_frames` 控制轉場幀數。`motion` 控制推拉幅度，0 為固定全圖。`crf` 預設 20，可選 1 到 40。H.264 High 不支援以 CRF 0 編碼無損影片。
 - `font` 可指定工程內字型的相對路徑。為 `null` 時嘗試系統字型。Linux 的中日文建議安裝 Noto CJK。預設字型和字形依平台而異，交接時記錄字型與版本。逐字抽看，特別留意日文、繁中字形和缺字。未獲重分發授權的字型不隨附。
 - `--style` 接受完整樣式 JSON，覆蓋單次渲染。字型路徑仍相對工程。查看 [assets/style.json](../assets/style.json) 與 [工程範本](../assets/project.json)。

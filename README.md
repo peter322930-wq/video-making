@@ -10,6 +10,19 @@
 
 [閱讀技能](skills/video-studio/SKILL.md) · [下載版本](https://github.com/peter322930-wq/video-making/releases) · [工程格式](skills/video-studio/references/project.md) · [如何迭代](skills/video-studio/references/trials.md)
 
+## 介紹片可以選風格
+
+| 想看的效果 | 對 Agent 說 | 建立時的選項 |
+| --- | --- | --- |
+| 標準介紹 | 直接講解，保留完整操作 | `--presentation standard`，也可省略 |
+| 情境動畫解說 | 用兩個角色先演出問題，接圖解或操作，最後讓主角說出答案 | `--presentation story` |
+
+> 使用 $video-studio，先讓我選風格。以回收產業為例，兩個開場各寫一句。
+
+> 使用 $video-studio，用情境動畫解說介紹這個網站。先讓朋友討論怎麼挑路線，再用實際頁面帶我操作，最後回到他們選了哪一條。配中文旁白和繁中字幕。
+
+也可以直接說「用維思維風格」。這會選用情境版，畫面和對白均使用原創素材。兩種方式都支援產業、企業、網站介紹及網址導覽。沒有指定時保留原本流程。詳見[風格選擇與對話範例](skills/video-studio/references/story.md)。
+
 ## 交給 Agent
 
 **只給網址，做中文網站導覽**
@@ -95,6 +108,22 @@ python scripts/studio.py render work/site --out work/site-v1
 ```
 
 [介紹片指引](skills/video-studio/references/intros.md) 說明怎麼查核資料、換入自己的品牌素材、用錄影示範實際操作，以及如何在 `project.json` 設定 `highlights` 讓重點區域依序出現框線。網站範本不會自動擷取網址。
+
+### 同一題材換成情境動畫解說
+
+```sh
+python scripts/studio.py styles
+python scripts/studio.py init work/story --intro industry --presentation story
+python scripts/studio.py render work/story --out work/story-v1
+```
+
+上述命令會產生原創角色、逐句氣泡、圖解和配樂。先按[語音說明](skills/video-studio/references/website.md)安裝相依套件，再在建工程時加 `--narrate` 即可按實際中文配音生成口型。模板使用虛構示意，正式製作請換入自己的內容。已安裝網站套件也可以執行以下命令，網站模式會自動配音。
+
+```sh
+python scripts/website.py "https://www.w3.org/zh-hans/" --presentation story --out work/story-tour
+```
+
+腳本可用 `--dialogue` 指定自訂台詞與發音。[情境解說指引](skills/video-studio/references/story.md)另有同一份網站擷取切換兩版、手動安排反打和重剪口型的做法。原有 `--style` 仍用來指定樣式檔。
 
 ## 試看按拍顯字與轉場
 
