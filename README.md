@@ -10,6 +10,14 @@
 
 [閱讀技能](skills/video-studio/SKILL.md) · [下載版本](https://github.com/peter322930-wq/video-making/releases) · [工程格式](skills/video-studio/references/project.md) · [如何迭代](skills/video-studio/references/trials.md)
 
+## 預設中文旁白
+
+安裝後可直接對 Agent 說「用 $video-studio 做一支物流介紹片，加上中文旁白」。新配音預設用**大肥魚**的聲音和 **C 版口語講法**。從生活問題切入，用短句、反問和具體例子把原因講清楚。標準介紹、情境動畫、網址導覽和自訂影片共用這套設定。指定逐字稿時可以保留原文。
+
+技能內附五段授權的合成聲音和逐字稿。**第一次配音**自動建立獨立推論環境，從 Hugging Face 下載並校驗約 4.54 GB 的 Qwen3-TTS 模型。之後可離線重用同一快取。無須另傳 ZIP 或提供 API 金鑰。原曲、純轉檔和無旁白工程不下載模型。
+
+[配音與離線使用](skills/video-studio/references/voice.md) · [C 版寫稿與停頓](skills/video-studio/references/conversation.md) · [聲音來源](skills/video-studio/assets/voice/README.md)
+
 ## 介紹片可以選風格
 
 | 想看的效果 | 對 Agent 說 | 建立時的選項 |
@@ -69,6 +77,14 @@
 npx skills add peter322930-wq/video-making --skill video-studio
 ```
 
+如要供同一使用者的多個專案使用，可在命令末尾加 `-g`。不同主機或隔離工作區各安裝一次。技能安裝只複製檔案。想預先下載可在技能根目錄執行 `python scripts/mandarin.py --prepare`，或直接試音。
+
+```sh
+python scripts/mandarin.py --speak "欸，你說奇不奇怪？兩箱一起寄，怎麼分開走了？" --out work/line.wav
+```
+
+配音需 CPython 3.10–3.12、venv、ensurepip 和 FFmpeg。建議 16 GB RAM 及 10 GB 磁碟空間，初次使用要能連到 PyPI、PyTorch 和 Hugging Face。已測試 Linux CPU。模型與套件存在使用者快取，預設為 `~/.cache/video-studio/dafeiyu`。
+
 ## 本機跑一次
 
 需要 Python 3.10 以上、含 libx264 的 FFmpeg 6 以上和 ffprobe。繁中或日文字請安裝合適字型，Linux 建議 Noto CJK。下列指令使用 macOS 或 Linux 的 shell。Windows 可用 `.venv\Scripts\Activate.ps1` 啟用虛擬環境。使用套件安裝者可直接在技能資料夾執行後半段。
@@ -96,7 +112,7 @@ python -m playwright install chromium
 python scripts/website.py "https://www.w3.org/zh-hans/" --out work/tour
 ```
 
-成片在 `work/tour/final/film.mp4`。首次配音會下載並校驗約 63 MB 語音模型。模型卡列訓練資料授權為未知，商用前請確認權利或指定可用的本機模型。單指令版用規則擬稿。正式製作時，Agent 會依[網址成片指南](skills/video-studio/references/website.md)先核對畫面，再潤飾講稿、配音及驗收。預設只走公開路徑，無法保證所有動態網站都能操作。網站畫面和講稿只留在本機工作目錄。
+成片在 `work/tour/final/film.mp4`。預設使用[大肥魚與 C 版口語旁白](skills/video-studio/references/voice.md)。單指令版用規則擬稿。正式製作時，Agent 會依[網址成片指南](skills/video-studio/references/website.md)先核對畫面，再潤飾講稿、配音及驗收。預設只走公開路徑，無法保證所有動態網站都能操作。網站畫面和講稿只留在本機工作目錄。
 
 ## 試做介紹片
 
@@ -117,7 +133,7 @@ python scripts/studio.py init work/story --intro industry --presentation story
 python scripts/studio.py render work/story --out work/story-v1
 ```
 
-上述命令會產生原創角色、逐句氣泡、圖解和配樂。先按[語音說明](skills/video-studio/references/website.md)安裝相依套件，再在建工程時加 `--narrate` 即可按實際中文配音生成口型。模板使用虛構示意，正式製作請換入自己的內容。已安裝網站套件也可以執行以下命令，網站模式會自動配音。
+上述命令會產生原創角色、逐句氣泡、圖解和配樂。建工程時加 `--narrate` 即可按實際中文配音生成口型。模板使用虛構示意，正式製作請換入自己的內容。已安裝網站套件也可以執行以下命令，網站模式會自動配音。
 
 ```sh
 python scripts/website.py "https://www.w3.org/zh-hans/" --presentation story --out work/story-tour

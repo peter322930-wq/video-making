@@ -1,6 +1,7 @@
 """Optional dialogue beats wrapping an independently verifiable introduction."""
 
 import numpy as np
+import voice_style
 from timeline import asset, check, read, save
 
 PRESENTATIONS = ("standard", "story")
@@ -35,11 +36,12 @@ LINES = {
 }
 
 
-def prompt_for_site(scenes):
+def prompt_for_site(scenes, conversational=False):
     """Use a short verified navigation label when available, never raw page prose."""
     from site_script import _clean
 
-    lines = dict(zip(ROLES, LINES["url"]))
+    base = voice_style.dialogue_lines("url") if conversational else LINES["url"]
+    lines = dict(zip(ROLES, base))
     for shot, result in zip(scenes, scenes[1:]):
         if not isinstance(shot, dict) or not isinstance(result, dict):
             continue
@@ -48,6 +50,9 @@ def prompt_for_site(scenes):
         label = _clean(shot.get("label"))
         if 2 <= len(label) <= 9 and label.isalnum():
             lines["reply"] = [f"看到「{label}」了嗎？", "我們先從這裡開始。"]
+            if conversational:
+                lines["reply"] = [f"來，先找「{label}」。"]
+                lines["ending"] = [f"下次我就先找「{label}」！"]
             break
     return lines
 
@@ -63,7 +68,7 @@ def line_pair(value):
     return value["text"], value["spoken"]
 
 
-def dialogue_file(root, topic, source=None):
+def dialogue_file(root, topic, source=None, voiced=False):
     """Create or read an editable local script without treating captures as instructions."""
     dst = root / "dialogue.json"
     if dst.exists():
@@ -71,7 +76,11 @@ def dialogue_file(root, topic, source=None):
     elif source:
         data = read(source)
     elif topic == "url":
-        data = prompt_for_site(read(asset(root, "capture.json")))
+        data = prompt_for_site(
+            read(asset(root, "capture.json")), voiced and voice_style.conversational()
+        )
+    elif voiced and voice_style.conversational():
+        data = dict(zip(ROLES, voice_style.dialogue_lines(topic)))
     else:
         data = dict(zip(ROLES, LINES[topic]))
     check(isinstance(data, dict) and set(data) == set(ROLES), "Expected question, reply, ending")
@@ -140,7 +149,7 @@ def wrap(root, project, style, topic, speaker, blocks, dialogue=None):
     """Shift the actual footage as a unit, preserving every cue and pointer offset."""
     from narration import SAMPLES
 
-    lines = dialogue_file(root, topic, dialogue)
+    lines = dialogue_file(root, topic, dialogue, voiced=speaker is not None)
     shots, cues, audio = [], [], []
 
     def add(key, at):

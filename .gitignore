@@ -26,3 +26,12 @@ report.json
 onsets.tsv
 trial.json
 !docs/phase.jpg
+
+# Only the five approved synthetic reference recordings are distributable assets.
+!skills/video-studio/assets/voice/main.wav
+!skills/video-studio/assets/voice/calm.wav
+!skills/video-studio/assets/voice/proud.wav
+!skills/video-studio/assets/voice/panic.wav
+!skills/video-studio/assets/voice/sad.wav
+*.safetensors
+*.onnx

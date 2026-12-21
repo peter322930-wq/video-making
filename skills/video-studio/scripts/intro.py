@@ -3,6 +3,7 @@
 import wave
 
 import numpy as np
+import voice_style
 from PIL import ImageDraw
 from timeline import ROOT, read, save
 
@@ -56,7 +57,7 @@ def build(root, mode, presentation="standard", speaker=None, dialogue=None):
 
     check(presentation in PRESENTATIONS, "Unknown presentation")
     story = presentation == "story"
-    check(story or (speaker is None and dialogue is None), "Voice and dialogue require story mode")
+    check(story or dialogue is None, "Dialogue requires story mode")
     import parcel
     import tracking
 
@@ -87,9 +88,13 @@ def build(root, mode, presentation="standard", speaker=None, dialogue=None):
     media.mkdir()
     blocks = []
     b = 0
+    conversational = speaker is not None and voice_style.conversational()
+    lines = voice_style.intro_lines(mode, story) if conversational else None
     for i, (label, body) in enumerate(STORIES[mode]):
+        if lines is not None:
+            body = lines[i]
         a, b = b, b + 180
-        if story:
+        if story or speaker is not None:
             from narration import SAMPLES, voice_samples
 
             voice = voice_samples(speaker, body, media / f"core-{i + 1}.wav") if speaker else []
@@ -128,10 +133,11 @@ def build(root, mode, presentation="standard", speaker=None, dialogue=None):
             )
         project["shots"].append(shot)
         project["cues"].append(cue)
-    if story:
+    if story or speaker is not None:
         from narration import write_mix
 
-        blocks = wrap(root, project, style, mode, speaker, blocks, dialogue)
+        if story:
+            blocks = wrap(root, project, style, mode, speaker, blocks, dialogue)
         project["audio"] = "media/mix.wav"
         write_mix(media, blocks)
     else:

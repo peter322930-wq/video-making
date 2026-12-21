@@ -1,0 +1,22 @@
+# Inference dependencies only. fish_runtime.py installs CPU PyTorch and
+# the Qwen wheel without its optional Gradio demo. Do not install this file alone.
+typing-extensions>=4.10,<5
+filelock>=3.13,<4
+setuptools>=70,<81
+sympy>=1.13.3,<2
+networkx>=3.2,<4
+jinja2>=3.1,<4
+fsspec>=2024.6
+transformers==4.57.3
+accelerate==1.12.0
+huggingface-hub>=0.34,<1
+safetensors>=0.5,<1
+librosa==0.11.0
+numba==0.61.2
+numpy>=1.26,<2.3
+scipy>=1.12,<1.17
+soundfile>=0.13,<1
+sox==1.5.0
+onnxruntime>=1.20,<2
+einops>=0.8,<1
+opencc-python-reimplemented==0.1.7

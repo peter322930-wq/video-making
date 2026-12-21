@@ -1,16 +1,18 @@
-"""Local Mandarin narration with Piper. Only fixed model files are downloaded."""
+"""Local Mandarin narration. Default: 大肥魚 + conversational C."""
 
 import argparse
 import hashlib
 import json
 import os
 import re
+import subprocess as sp
+import sys
 import tempfile
 import urllib.request
 import wave
 from pathlib import Path
 
-import numpy as np
+from fish_voice import FishSpeaker, check_assets, prepare, publish_wav
 
 VOICE = "zh_CN-huayan-medium.onnx"
 BASE = (
@@ -101,6 +103,8 @@ class Speaker:
 
     def speak(self, text, path):
         """Synthesize one line to a new mono PCM16 WAV and return its duration."""
+        import numpy as np
+
         path = Path(path)
         if path.exists():
             raise FileExistsError(path)
@@ -137,26 +141,109 @@ class Speaker:
         return len(pcm) / self.rate
 
 
+def get_speaker(model_path=None, *, emotion=None, seed=7853, offline=False):
+    """Prefer the bundled voice. Only explicit options can select another backend."""
+    if model_path is not None:
+        return Speaker(model_path)
+    override = os.environ.get("VIDEO_STUDIO_HOME")
+    if override is None:
+        return FishSpeaker(emotion=emotion, seed=seed, offline=offline)
+    home = Path(override).expanduser()
+    if not home.is_absolute() or not home.is_dir():
+        raise ValueError("VIDEO_STUDIO_HOME must be an existing absolute, trusted directory")
+    config = home / "voice.json"
+    adapter = home / "speak.py"
+    if not config.is_file() or not adapter.is_file():
+        raise ValueError(f"Personal voice requires voice.json and speak.py in {home}")
+    try:
+        data = json.loads(config.read_text(encoding="utf-8-sig"))
+    except ValueError as exc:
+        raise ValueError(f"Invalid voice configuration: {config}") from exc
+    if not (
+        isinstance(data, dict)
+        and type(data.get("schema")) is int
+        and data["schema"] == 1
+        and data.get("provider") == "local-reference"
+        and isinstance(data.get("voice"), str)
+        and data["voice"].strip()
+    ):
+        raise ValueError(f"Invalid personal voice schema, provider or voice: {config}")
+    return LocalSpeaker(adapter)
+
+
+class LocalSpeaker:
+    """Only the trusted local adapter provides code. Project text is a single argument."""
+
+    def __init__(self, adapter):
+        self.adapter = adapter
+
+    def speak(self, text, path):
+        path = Path(path).absolute()
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(path)
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Narration text is empty")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+            staged = Path(tmp) / "line.wav"
+            args = [sys.executable, str(self.adapter), "--out", str(staged)]
+            args.extend(["--text", text] if not text.startswith("-") else [f"--text={text}"])
+            result = sp.run(args, cwd=self.adapter.parent, stdin=sp.DEVNULL)
+            if result.returncode or not staged.is_file() or staged.is_symlink():
+                raise ValueError("Local voice synthesis failed. Check the configured adapter.")
+            return publish_wav(staged, path)
+
+
+def close_speaker(speaker):
+    if isinstance(speaker, FishSpeaker):
+        speaker.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--download", action="store_true", help="Cache and verify the default voice")
-    mode.add_argument("--speak", help="Local Mandarin narration text")
+    mode.add_argument("--prepare", action="store_true", help="Prepare Qwen runtime and model")
+    mode.add_argument("--check", action="store_true", help="Verify all five bundled voice assets")
+    mode.add_argument("--download", action="store_true", help="Legacy Piper download only")
+    mode.add_argument("--speak", help="Mandarin narration text")
     parser.add_argument("--out", type=Path, help="New WAV file")
-    parser.add_argument("--model", type=Path, help="Local .onnx and adjacent .onnx.json")
+    parser.add_argument("--model", type=Path, help="Use a specific local Piper .onnx file")
+    parser.add_argument(
+        "--offline", action="store_true", help="No downloads for the bundled voice"
+    )
+    parser.add_argument("--emotion", help="主參考音 / 平靜 / 得意 / 慌張 / 沮喪")
+    parser.add_argument("--seed", type=int, default=7853, help="Alternate reading, same voice")
     args = parser.parse_args()
+    speaker = None
     try:
-        if args.download:
-            if args.model or args.out:
-                parser.error("--download takes no other options")
+        if args.speak is None and (args.out or args.model or args.emotion or args.seed != 7853):
+            parser.error("Voice and output options require --speak")
+        if args.check:
+            print("大肥魚 · " + " / ".join(check_assets()))
+        elif args.prepare:
+            check_assets()
+            python, model = prepare(offline=args.offline)
+            print(f"Ready: {python}\n{model}")
+        elif args.download:
+            if args.offline:
+                parser.error("--download is for the legacy online Piper download")
             print(download())
         else:
-            if not args.out:
-                parser.error("--speak requires --out")
-            duration = Speaker(args.model).speak(args.speak, args.out)
+            if not args.out or args.out.suffix.lower() != ".wav":
+                parser.error("--speak requires --out name.wav")
+            if (args.model or os.getenv("VIDEO_STUDIO_HOME")) and (
+                args.emotion or args.seed != 7853
+            ):
+                parser.error("Emotion and seed overrides require the bundled 大肥魚 voice")
+            speaker = get_speaker(
+                args.model, emotion=args.emotion, seed=args.seed, offline=args.offline
+            )
+            duration = speaker.speak(args.speak, args.out)
             print(f"{args.out}  {duration:.3f} s")
-    except (OSError, ValueError, RuntimeError) as e:
+    except (OSError, ValueError, RuntimeError, sp.CalledProcessError) as e:
         parser.error(str(e))
+    finally:
+        close_speaker(speaker)
 
 
 if __name__ == "__main__":

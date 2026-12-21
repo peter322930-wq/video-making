@@ -4,6 +4,8 @@ import html
 import re
 import unicodedata as ud
 
+import voice_style
+
 # Reject the whole field before shortening. These checks cannot anonymize recordings.
 _PRIVATE = re.compile(
     r"[@<>\\{}]|://|(?:www|localhost)\b|(?:mailto|javascript|data):|//|"
@@ -92,8 +94,21 @@ def _note(summary, kind):
     return sentence
 
 
-def _lines(kind, title, head, label, note, previous, destination, next_kind, first_link):
+def _lines(kind, title, head, label, note, previous, destination, next_kind, first_link, story):
     name = head or title
+    if voice_style.conversational() and not (
+        story and (kind == "start" or (kind == "link" and first_link))
+    ):
+        yield from voice_style.site_lines(
+            kind,
+            title,
+            head if kind == "scroll" else name,
+            label,
+            note,
+            next_kind,
+            first_link,
+            previous,
+        )
     if kind == "link":
         if label:
             if next_kind == "detail":
@@ -145,7 +160,7 @@ def _lines(kind, title, head, label, note, previous, destination, next_kind, fir
         yield "連結已開啟，來看這一頁。"
 
 
-def draft(scenes):
+def draft(scenes, story=False):
     """Return one short caption per scene. No retrieval, playback or page actions."""
     result = []
     seen = set()
@@ -187,6 +202,7 @@ def draft(scenes):
                 destination,
                 following.get("kind"),
                 first_link,
+                story,
             )
             if len(line) < 28
             and sum(2 if ud.east_asian_width(c) in "FW" else 1 for c in line) <= 48

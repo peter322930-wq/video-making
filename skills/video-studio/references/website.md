@@ -13,10 +13,9 @@
 ```sh
 python -m pip install -r requirements-site.txt
 python -m playwright install chromium
-python scripts/mandarin.py --download
 ```
 
-最後一行可省略。首次配音會下載約 63 MB 的 Piper 華妍普通話模型，核對 SHA-256 後放在 `~/.cache/video-studio/voices`。可設定 `VIDEO_STUDIO_VOICE_DIR` 改用其他快取目錄。配音在本機完成，無需語音 API 金鑰。模型未隨技能散布。[模型卡](https://huggingface.co/rhasspy/piper-voices/blob/main/zh/zh_CN/huayan/medium/MODEL_CARD) 將訓練資料授權列為未知。對外發布或商用時先確認適用權利，也可用 `--model voices/own.onnx` 指定有授權的普通話 Piper 模型，旁邊須有同名 `.onnx.json` 設定，使用 eSpeak 的 cmn 或 zh 音素。該參數會略過預設模型下載。
+預設以[大肥魚](voice.md)和[C 版口語節奏](conversation.md)合成。首次配音會自行安裝獨立環境並下載約 4.54 GB 的模型。可選用 `python scripts/mandarin.py --prepare` 提前準備。只擷取畫面時無需模型。
 
 ## 快速自動版
 

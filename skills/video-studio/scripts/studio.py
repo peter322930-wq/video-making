@@ -23,9 +23,8 @@ def init(
     if presentation == "story":
         check(intro and not (blank or pulse), "--presentation story requires --intro")
     else:
-        check(
-            speaker is None and dialogue is None, "Voice and dialogue require --presentation story"
-        )
+        check(dialogue is None, "Dialogue requires --presentation story")
+    check(speaker is None or intro, "Voice requires --intro")
     fresh(root)
     if intro:
         from intro import build
@@ -278,7 +277,9 @@ def main():
             )
             cmd.add_argument("--dialogue", type=Path, help="Local story dialogue JSON")
             cmd.add_argument(
-                "--narrate", action="store_true", help="Voice the story with Mandarin Piper"
+                "--narrate",
+                action="store_true",
+                help="Voice this intro with the configured speaker",
             )
             cmd.add_argument("--model", type=Path, help="Local Mandarin model for --narrate")
             template = cmd.add_mutually_exclusive_group()
@@ -314,16 +315,25 @@ def main():
             check(not args.model or args.narrate, "--model requires --narrate")
             speaker = None
             if args.narrate:
-                check(
-                    args.intro and args.presentation == "story",
-                    "--narrate requires --intro and --presentation story",
-                )
-                from mandarin import Speaker
+                check(args.intro, "--narrate requires --intro")
+                from mandarin import get_speaker
 
-                speaker = Speaker(args.model)
-            return init(
-                root, args.blank, args.pulse, args.intro, args.presentation, speaker, args.dialogue
-            )
+                speaker = get_speaker(args.model)
+            try:
+                return init(
+                    root,
+                    args.blank,
+                    args.pulse,
+                    args.intro,
+                    args.presentation,
+                    speaker,
+                    args.dialogue,
+                )
+            finally:
+                if speaker is not None:
+                    from mandarin import close_speaker
+
+                    close_speaker(speaker)
         if args.action == "experiment":
             from trials import experiment
 

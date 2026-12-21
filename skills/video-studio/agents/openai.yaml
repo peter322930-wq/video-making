@@ -1,4 +1,4 @@
 interface:
   display_name: "Video Studio · 720p 影片製作"
-  short_description: "標準介紹或情境動畫解說、網址轉中文旁白導覽、720p 音樂 PV 與參考片分析"
+  short_description: "標準介紹或情境動畫解說、網址導覽、大肥魚與 C 版口語旁白、720p 音樂 PV 與參考片分析"
   default_prompt: "使用 $video-studio 依我指定的風格分析素材，先在最難的一段驗證演出，再製作可編輯的 720p 影片並檢查成片。"

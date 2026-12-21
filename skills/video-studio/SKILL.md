@@ -1,6 +1,6 @@
 ---
 name: video-studio
-description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動態歌詞、行業與產業解說、企業介紹、情境動畫解說、維思維風格的角色對話與圖解、網站導覽、從網址擷取操作畫面並合成中文旁白、軟體操作示範、短片、教學、訪談剪輯、參考影片分析、製作流程與風格迭代、FFmpeg 壓縮與驗收。Use for video production, industry explainers, animated storytelling, company profiles, URL to video with Mandarin voiceover, website walkthroughs, motion typography, reference analysis, storyboard, style A/B tests and video delivery."
+description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動態歌詞、行業與產業解說、企業介紹、情境動畫解說、維思維風格的角色對話與圖解、網站導覽、從網址擷取操作畫面、大肥魚配音與 C 版口語中文旁白、軟體操作示範、短片、教學、訪談剪輯、參考影片分析、製作流程與風格迭代、FFmpeg 壓縮與驗收。Use for video production, industry explainers, animated storytelling, company profiles, URL to video with Mandarin voiceover, website walkthroughs, motion typography, reference analysis, storyboard, style A/B tests and video delivery."
 ---
 
 # Video Studio
@@ -18,6 +18,12 @@ description: "製作或改進可編輯的 720p 影片。適用於音樂 PV、動
 | 現有影片轉碼、驗收或分卷 | [交付](references/deliver.md) | 保留母檔、個別連結、大小及檢查結果 |
 
 若使用者只問可行性或明示等待，先回答並等待指示。其餘情況沿用已確認的決定。只問真正影響製作的缺項。讀得到的設定、素材、影片及使用說明先自行核對。
+
+## 有旁白時先確認聲音
+
+使用者要求中文旁白或影片流程包含旁白時，預設用[大肥魚](references/voice.md)和[C 版口語講法](references/conversation.md)。標準介紹、情境動畫、網址導覽和自訂影片共用此預設。從觀眾遇到的小問題開始，問完留一拍，再用具體例子說清楚原因。已有指定稿時保留原文和字幕，需逐字朗讀可設 `VIDEO_STUDIO_STYLE=literal`。
+
+技能自帶五段參考音，無須請使用者重傳。先用 `python scripts/mandarin.py --speak "試讀一句" --out work/test.wav` 試讀實際台詞。首次配音自動建立獨立環境，下載並核對約 4.54 GB 的模型。若家目錄唯讀，先將 `VIDEO_STUDIO_CACHE` 設為自己有權使用的私有可寫絕對目錄，放在版本庫外。回聽後依實際語音長度安排剪點和繁中字幕。全程本機合成，缺檔或出錯時先修復或說明原因，不自行換聲。使用者另有指定時遵照該次要求。純配樂、原始音軌或轉檔保留原音。
 
 ## 介紹片先選風格
 

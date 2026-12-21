@@ -128,13 +128,13 @@ def collect(root, args):
         scenes = capture(
             args.url, root / "screens", args.steps, args.local_demo, args.browser, args.javascript
         )
-        lines = draft(scenes)
+        lines = draft(scenes, story=getattr(args, "presentation", "standard") == "story")
     save(root / "capture.json", scenes)
     if getattr(args, "presentation", "standard") == "story":
         source = getattr(args, "dialogue", None)
         if not source and args.from_capture and (old / "dialogue.json").exists():
             source = asset(old, "dialogue.json")
-        dialogue_file(root, "url", source)
+        dialogue_file(root, "url", source, voiced=True)
     save(root / "script.json", lines)
     print(
         f"{len(scenes)} scenes. Review {root / 'script.json'} and screens/ before sharing.",
@@ -178,9 +178,13 @@ def main():
         collect(root, args)
         if args.capture_only:
             return
-        from mandarin import Speaker
+        from mandarin import close_speaker, get_speaker
 
-        p, s = compose(root, Speaker(args.model), not args.no_music, args.presentation)
+        speaker = get_speaker(args.model)
+        try:
+            p, s = compose(root, speaker, not args.no_music, args.presentation)
+        finally:
+            close_speaker(speaker)
         studio.inspect_project(root, p, s)
         studio.render(root, p, s, root / "final", 0, None)
     except (
